@@ -3,6 +3,8 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import GrainBackground from "@/components/GrainBackground";
 
+import { ThemeProvider } from "@/components/providers";
+
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
@@ -19,12 +21,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en" className="scroll-smooth" suppressHydrationWarning>
       <body
-        className={`${inter.className} antialiased bg-dark text-white min-h-screen selection:bg-accent selection:text-white`}
+        className={`${inter.className} antialiased bg-background text-foreground min-h-screen selection:bg-accent selection:text-white transition-colors duration-300`}
       >
-        <GrainBackground />
-        {children}
+        <ThemeProvider>
+          <GrainBackground />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

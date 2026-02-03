@@ -7,8 +7,19 @@
 }
 
 :root {
+  --background: #ffffff;
+  --background-rgb: 255, 255, 255;
+  --foreground: #191919;
+  --nav-border: rgba(25, 25, 25, 0.4);
+  --nav-bg: rgba(255, 255, 255, 0.1);
+}
+
+.dark {
   --background: #191919;
+  --background-rgb: 25, 25, 25;
   --foreground: #ffffff;
+  --nav-border: rgba(255, 255, 255, 0.2);
+  --nav-bg: rgba(25, 25, 25, 0.1);
 }
 
 body {
@@ -111,4 +122,19 @@ body {
 
 .text-outline {
   -webkit-text-stroke: 1px white;
+}
+
+.btn-pill {
+  @apply px-4 py-1.5 border border-[var(--nav-border)] rounded-full text-[10px] font-bold tracking-widest uppercase transition-all duration-300;
+  background-color: transparent;
+  color: var(--foreground);
+}
+
+.btn-pill:hover {
+  background-color: var(--foreground);
+  color: var(--background);
+}
+
+.nav-pill-group {
+  @apply flex gap-2 items-center;
 }

@@ -1,24 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { Mail, Linkedin } from "lucide-react";
+import { Mail, Instagram, Aperture } from "lucide-react";
 import { motion, useScroll, useTransform } from "framer-motion";
+import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
 
 export default function Navbar() {
+    const { theme, setTheme } = useTheme();
+    const [mounted, setMounted] = useState(false);
     const { scrollY } = useScroll();
 
-    // No background color change, just keep it transparent to see the blur alone
-    const backgroundColor = "rgba(25, 25, 25, 0)";
+    // Avoid hydration mismatch
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
-    // Smoothly transform blur from 0px to 12px over 200px of scroll
+    const backgroundColor = useTransform(
+        scrollY,
+        [0, 100],
+        ["rgba(var(--background-rgb), 0)", "rgba(var(--background-rgb), 0.8)"]
+    );
+
     const backdropFilter = useTransform(
         scrollY,
-        [0, 200],
+        [0, 100],
         ["blur(0px)", "blur(12px)"]
     );
 
-    // Smoothly transform horizontal padding/height for a subtle scale effect
-    const paddingY = useTransform(scrollY, [0, 200], ["2rem", "1.25rem"]);
+    const paddingY = useTransform(scrollY, [0, 100], ["2rem", "1rem"]);
+
+    if (!mounted) return null;
+
+    const isDark = theme === "dark";
 
     return (
         <motion.header
@@ -26,36 +40,50 @@ export default function Navbar() {
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
             style={{
-                backgroundColor,
                 backdropFilter,
-                WebkitBackdropFilter: backdropFilter as any, // For Safari support
+                WebkitBackdropFilter: backdropFilter as any,
             }}
-            className="fixed top-0 left-0 w-full z-50"
+            className="fixed top-0 left-0 w-full z-50 border-b border-transparent data-[scrolled=true]:border-[var(--nav-border)] transition-colors duration-300"
         >
             <motion.div
                 style={{ paddingTop: paddingY, paddingBottom: paddingY }}
-                className="max-w-7xl mx-auto px-6 md:px-12 flex justify-between items-center"
+                className="max-w-[1400px] mx-auto px-6 md:px-12 grid grid-cols-3 items-center"
             >
-                <nav className="hidden md:flex gap-12 text-sm font-semibold tracking-widest uppercase">
-                    <Link href="#work" className="hover:text-accent transition-colors">Work</Link>
-                    <Link href="#about" className="hover:text-accent transition-colors">About</Link>
-                    <Link href="#contact" className="hover:text-accent transition-colors">Contact</Link>
-                </nav>
+                {/* Left: Navigation */}
+                <div className="nav-pill-group justify-start">
+                    <Link href="#stills" className="btn-pill">Stills</Link>
+                    <Link href="#motion" className="btn-pill">Motion</Link>
+                    <Link href="#about" className="btn-pill">About</Link>
+                </div>
 
-                <Link href="/" className="absolute left-1/2 -translate-x-1/2 text-4xl font-extrabold tracking-tighter text-accent lowercase">
-                    lovel
-                </Link>
+                {/* Center: Logo */}
+                <div className="flex justify-center">
+                    <Link href="/" className="text-3xl font-serif tracking-tight hover:opacity-70 transition-opacity">
+                        Lovel
+                    </Link>
+                </div>
 
-                <div className="flex gap-6 items-center">
-                    <a href="https://www.behance.net/lovel_designs" target="_blank" rel="noopener noreferrer" className="w-8 h-8 flex items-center justify-center border border-white/20 rounded-full hover:border-accent hover:text-accent transition-all">
-                        <span className="text-[10px] font-bold">Be</span>
+                {/* Right: Socials & Theme Switch */}
+                <div className="nav-pill-group justify-end">
+                    <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="btn-pill hidden lg:flex items-center gap-2">
+                        Instagram
                     </a>
-                    <a href="mailto:contact@lovel.design" className="w-8 h-8 flex items-center justify-center border border-white/20 rounded-full hover:border-accent hover:text-accent transition-all">
-                        <Mail size={14} />
+                    <a href="mailto:contact@lovel.design" className="btn-pill hidden lg:flex items-center gap-2">
+                        Email
                     </a>
-                    <a href="#" className="w-8 h-8 flex items-center justify-center border border-white/20 rounded-full hover:border-accent hover:text-accent transition-all">
-                        <Linkedin size={14} />
-                    </a>
+
+                    {/* F-stop Theme Switch */}
+                    <button
+                        onClick={() => setTheme(isDark ? "light" : "dark")}
+                        className="btn-pill flex items-center gap-3 pr-2 min-w-[100px] justify-between group"
+                    >
+                        <span className="font-mono text-[11px]">
+                            {isDark ? "F.24" : "F.1.4"}
+                        </span>
+                        <div className={`transition-transform duration-500 ${isDark ? 'rotate-0' : 'rotate-180'}`}>
+                            <Aperture size={16} className="text-foreground group-hover:text-accent transition-colors" />
+                        </div>
+                    </button>
                 </div>
             </motion.div>
         </motion.header>
