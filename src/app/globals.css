@@ -1,31 +1,87 @@
 @import "tailwindcss";
 
 @theme {
-  --color-dark: #191919;
+  --color-dark: #161616;
+  --color-paper: #F2F2F2;
   --color-accent: #E4062F;
   --color-accent-light: #FF2D55;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "Proxima Nova", "proxima-nova", var(--font-proxima-fallback), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-evermore), "Proxima Nova", "proxima-nova", var(--font-proxima-fallback), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 :root {
   --background: #ffffff;
   --background-rgb: 255, 255, 255;
-  --foreground: #191919;
-  --nav-border: rgba(25, 25, 25, 0.4);
+  --foreground: #161616;
+  --ink: #161616;
+  --ink-soft: rgba(22, 22, 22, 0.12);
+  --muted: rgba(22, 22, 22, 0.62);
+  --panel-bg: #ffffff;
+  --panel-alt: #f2f2f2;
+  --deck-bg: #161616;
+  --deck-bay: #1f1f1f;
+  --deck-surface: #1d1d1d;
+  --deck-rim: rgba(255, 255, 255, 0.2);
+  --deck-base: #0d0d0d;
+  --deck-dot: rgba(255, 255, 255, 0.35);
+  --deck-ctrl: #2e2e2e;
+  --deck-ctrl-border: #4a4a4a;
+  --deck-knob-dot: #c8c8c8;
+  --deck-fader: #303030;
+  --deck-text: rgba(255, 255, 255, 0.65);
+  --vinyl-black: #161616;
+  --vinyl-deadwax: #0b0b0b;
+  --vinyl-bed: #0d0d0d;
+  --vinyl-groove: rgba(255, 255, 255, 0.72);
+  --shadow-color: #161616;
+  --topo-stroke: rgba(22, 22, 22, 0.08);
+  --nav-border: rgba(22, 22, 22, 0.85);
   --nav-bg: rgba(255, 255, 255, 0.1);
 }
 
 .dark {
-  --background: #191919;
-  --background-rgb: 25, 25, 25;
+  --background: #161616;
+  --background-rgb: 22, 22, 22;
   --foreground: #ffffff;
-  --nav-border: rgba(255, 255, 255, 0.2);
-  --nav-bg: rgba(25, 25, 25, 0.1);
+  --ink: #f2f2f2;
+  --ink-soft: rgba(242, 242, 242, 0.14);
+  --muted: rgba(242, 242, 242, 0.6);
+  --panel-bg: #161616;
+  --panel-alt: #1f1f1f;
+  --deck-bg: #f2f2f2;
+  --deck-bay: #f2f2f2;
+  --deck-surface: #f2f2f2;
+  --deck-rim: rgba(22, 22, 22, 0.34);
+  --deck-base: #161616;
+  --deck-dot: rgba(255, 255, 255, 0.55);
+  --deck-ctrl: #c8c8c8;
+  --deck-ctrl-border: #969696;
+  --deck-knob-dot: #7a7a7a;
+  --deck-fader: #8e8e8e;
+  --deck-text: rgba(22, 22, 22, 0.65);
+  --vinyl-black: #2b2b2b;
+  --vinyl-deadwax: #202020;
+  --vinyl-bed: #1e1e1e;
+  --vinyl-groove: rgba(242, 242, 242, 0.65);
+  --shadow-color: #090909;
+  --topo-stroke: rgba(242, 242, 242, 0.065);
+  --nav-border: rgba(242, 242, 242, 0.85);
+  --nav-bg: rgba(22, 22, 22, 0.1);
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
-  overflow-x: hidden;
+  overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -40,8 +96,8 @@ body {
   height: 100%;
   z-index: 9999;
   overflow: hidden;
-  opacity: 0.15;
-  /* Subtler threshold */
+  opacity: 0.34;
+  mix-blend-mode: multiply;
 }
 
 .grain-texture {
@@ -52,7 +108,18 @@ body {
   height: 200%;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='5' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
   background-size: 140px 140px;
+  filter: grayscale(100%) contrast(185%) brightness(92%);
   animation: noise-flicker 1.5s steps(1) infinite;
+}
+
+/* Preserve original dark-mode grain untouched */
+.dark .grain-container {
+  opacity: 0.15;
+  mix-blend-mode: normal;
+}
+
+.dark .grain-texture {
+  filter: none;
 }
 
 @keyframes noise-flicker {
@@ -101,40 +168,94 @@ body {
   }
 }
 
-.btn-primary {
-  background-color: #E4062F;
-  transition: all 0.3s ease;
-  padding: 0.75rem 1.5rem;
-  border-radius: 0.375rem;
-  color: white;
-  font-weight: 500;
-  display: inline-block;
-  cursor: pointer;
+/* Neo-brutalist Swiss print utilities */
+.brutal-box {
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--shadow-color);
 }
 
-.btn-primary:hover {
-  opacity: 0.8;
+.brutal-box-sm {
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--shadow-color);
 }
 
-.btn-primary:active {
-  transform: scale(0.95);
+.brutal-box-accent {
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 #E4062F;
 }
 
-.text-outline {
-  -webkit-text-stroke: 1px white;
+.brutal-btn {
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--shadow-color);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.18s ease, color 0.18s ease;
 }
 
-.btn-pill {
-  @apply px-4 py-1.5 border border-[var(--nav-border)] rounded-full text-[10px] font-bold tracking-widest uppercase transition-all duration-300;
-  background-color: transparent;
-  color: var(--foreground);
+.brutal-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--shadow-color);
 }
 
-.btn-pill:hover {
-  background-color: var(--foreground);
-  color: var(--background);
+.brutal-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow-color);
 }
 
-.nav-pill-group {
-  @apply flex gap-2 items-center;
+/* Subtle topographic contour lines behind deck */
+.topo-bg {
+  background-image: url("data:image/svg+xml,%3Csvg width='260' height='260' viewBox='0 0 260 260' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-10 40C40 15 95 70 145 45C195 20 220 55 270 35' stroke='%23888888' stroke-opacity='0.14' stroke-width='1.2'/%3E%3Cpath d='M-10 92C50 62 110 118 165 88C215 62 232 95 270 78' stroke='%23888888' stroke-opacity='0.12' stroke-width='1.2'/%3E%3Cpath d='M-10 148C45 122 92 178 152 146C205 118 228 152 270 132' stroke='%23888888' stroke-opacity='0.14' stroke-width='1.2'/%3E%3Cpath d='M-10 206C42 184 106 232 162 204C212 180 230 212 270 194' stroke='%23888888' stroke-opacity='0.12' stroke-width='1.2'/%3E%3Ccircle cx='195' cy='105' r='34' stroke='%23888888' stroke-opacity='0.09' stroke-width='1.2'/%3E%3Ccircle cx='72' cy='172' r='44' stroke='%23888888' stroke-opacity='0.09' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size: 260px 260px;
+}
+
+.dark .topo-bg {
+  background-image: url("data:image/svg+xml,%3Csvg width='260' height='260' viewBox='0 0 260 260' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-10 40C40 15 95 70 145 45C195 20 220 55 270 35' stroke='%23f5f3ef' stroke-opacity='0.07' stroke-width='1.2'/%3E%3Cpath d='M-10 92C50 62 110 118 165 88C215 62 232 95 270 78' stroke='%23f5f3ef' stroke-opacity='0.06' stroke-width='1.2'/%3E%3Cpath d='M-10 148C45 122 92 178 152 146C205 118 228 152 270 132' stroke='%23f5f3ef' stroke-opacity='0.07' stroke-width='1.2'/%3E%3Cpath d='M-10 206C42 184 106 232 162 204C212 180 230 212 270 194' stroke='%23f5f3ef' stroke-opacity='0.06' stroke-width='1.2'/%3E%3Ccircle cx='195' cy='105' r='34' stroke='%23f5f3ef' stroke-opacity='0.05' stroke-width='1.2'/%3E%3Ccircle cx='72' cy='172' r='44' stroke='%23f5f3ef' stroke-opacity='0.05' stroke-width='1.2'/%3E%3C/svg%3E");
+}
+
+.vinyl-spin {
+  animation: vinyl-rotate var(--spin-duration, 2.2s) linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.vinyl-spin-css {
+  animation: vinyl-rotate var(--spin-duration, 2.2s) linear infinite;
+}
+
+.vinyl-spin-paused {
+  animation-play-state: paused;
+}
+
+@keyframes vinyl-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Sound wave gentle pulse while playing */
+@keyframes wave-slide {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.wave-animate {
+  animation: wave-slide 3.2s linear infinite;
+}
+
+.wave-paused {
+  animation-play-state: paused;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
