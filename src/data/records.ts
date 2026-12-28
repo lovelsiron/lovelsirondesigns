@@ -20,6 +20,7 @@ export interface VinylRecord {
   tagline: string;
   cover: string;
   labelTint: string;
+  audio?: string;
   tracks?: TrackItem[];
 }
 
@@ -34,6 +35,7 @@ export const VINYL_RECORDS: VinylRecord[] = [
     tagline: "Liner notes on Lovel — designer, builder, and visual thinker.",
     cover: "/images/cover-about.jpg",
     labelTint: "#E4062F",
+    audio: "/audio/album1.mp3",
   },
   {
     id: "web",
@@ -45,6 +47,7 @@ export const VINYL_RECORDS: VinylRecord[] = [
     tagline: "Interfaces, motion, and engineered digital experiences.",
     cover: "/images/cover-web.jpg",
     labelTint: "#E4062F",
+    audio: "/audio/album2.mp3",
     tracks: [
       {
         number: "01",
@@ -98,6 +101,7 @@ export const VINYL_RECORDS: VinylRecord[] = [
     tagline: "Brand marks, posters, and tactile visual compositions.",
     cover: "/images/cover-graphics.jpg",
     labelTint: "#C90529",
+    audio: "/audio/album3.mp3",
     tracks: [
       {
         number: "01",
@@ -147,6 +151,7 @@ export const VINYL_RECORDS: VinylRecord[] = [
     tagline: "Send a message, drop a brief, or start a collaboration.",
     cover: "/images/cover-contact.jpg",
     labelTint: "#E4062F",
+    audio: "/audio/album4.mp3",
   },
 ];
 
@@ -174,8 +179,8 @@ export const CONTACT_INFO = {
   email: "lovelsiron.designs@gmail.com",
   availability: "Available for freelance projects & collaborations",
   socials: [
-    { label: "LinkedIn", handle: "linkedin.com/in/lovel", href: "https://linkedin.com" },
-    { label: "Upwork", handle: "upwork.com", href: "https://upwork.com" },
+    { label: "LinkedIn", handle: "linkedin.com/in/lovellsiron", href: "https://www.linkedin.com/in/lovellsiron/" },
+    { label: "Behance", handle: "behance.net/lovel_designs", href: "https://www.behance.net/lovel_designs" },
     { label: "Instagram", handle: "@lovelsirondesigns", href: "https://instagram.com" },
   ],
 };

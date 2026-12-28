@@ -18,6 +18,8 @@ import {
 
 interface RecordSleeveViewProps {
   record: VinylRecord;
+  selectedTrackIdx: number;
+  onSelectTrack: (idx: number) => void;
   onClose: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -25,11 +27,12 @@ interface RecordSleeveViewProps {
 
 export default function RecordSleeveView({
   record,
+  selectedTrackIdx,
+  onSelectTrack,
   onClose,
   onPrev,
   onNext,
 }: RecordSleeveViewProps) {
-  const [selectedTrackIdx, setSelectedTrackIdx] = useState(0);
   const [copied, setCopied] = useState(false);
 
   const tracks = record.tracks ?? [];
@@ -111,7 +114,7 @@ export default function RecordSleeveView({
                       <button
                         key={track.number}
                         type="button"
-                        onClick={() => setSelectedTrackIdx(idx)}
+                        onClick={() => onSelectTrack(idx)}
                         className={`text-left px-3 py-2 cursor-pointer flex items-start justify-between gap-2 brutal-btn ${
                           selected
                             ? "bg-accent text-white"

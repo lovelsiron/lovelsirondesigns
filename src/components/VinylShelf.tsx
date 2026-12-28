@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { VinylRecord } from "@/data/records";
 
@@ -98,6 +98,160 @@ export function VinylPeekDisc({
 /** Clean monochrome vinyl disc center label accents */
 const SLEEVE_ACCENTS = ["#E4062F", "#161616", "#2B2B2B", "#E4062F"] as const;
 
+type ShapeKind = "circle" | "square" | "triangle" | "pill" | "diamond" | "hex" | "ring";
+type MorphStage = "shapesA" | "shapesB" | "word";
+
+const SHAPE_LETTERS: {
+  char: string;
+  shapeA: ShapeKind;
+  shapeB: ShapeKind;
+  colorA: string;
+  colorB: string;
+}[] = [
+  { char: "s", shapeA: "circle", shapeB: "diamond", colorA: "#E4062F", colorB: "var(--ink)" },
+  { char: "h", shapeA: "square", shapeB: "circle", colorA: "var(--ink)", colorB: "#E4062F" },
+  { char: "a", shapeA: "triangle", shapeB: "hex", colorA: "#E4062F", colorB: "var(--ink)" },
+  { char: "p", shapeA: "pill", shapeB: "triangle", colorA: "var(--ink)", colorB: "#E4062F" },
+  { char: "e", shapeA: "diamond", shapeB: "ring", colorA: "#E4062F", colorB: "var(--ink)" },
+];
+
+const STAGE_DURATIONS: Record<MorphStage, number> = {
+  shapesA: 820,
+  shapesB: 820,
+  word: 2500,
+};
+
+const NEXT_STAGE: Record<MorphStage, MorphStage> = {
+  shapesA: "shapesB",
+  shapesB: "word",
+  word: "shapesA",
+};
+
+function GeometricPrimitive({ kind, color }: { kind: ShapeKind; color: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className="w-[0.72em] h-[0.72em] overflow-visible">
+      {kind === "circle" && <circle cx="12" cy="12" r="9.5" fill={color} />}
+      {kind === "square" && <rect x="4" y="2.5" width="16" height="19" rx="2.5" fill={color} />}
+      {kind === "triangle" && <polygon points="12,2.5 22,20.5 2,20.5" fill={color} />}
+      {kind === "pill" && <rect x="3" y="4.5" width="18" height="15" rx="7.5" fill={color} />}
+      {kind === "diamond" && <polygon points="12,2 22,12 12,22 2,12" fill={color} />}
+      {kind === "hex" && <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill={color} />}
+      {kind === "ring" && (
+        <circle cx="12" cy="12" r="8" fill="none" stroke={color} strokeWidth="4" />
+      )}
+    </svg>
+  );
+}
+
+/** Continuously loops: geometric shapes -> warp to second shape set -> morph into "shape" -> repeat */
+function MorphingShapeWord() {
+  const [stage, setStage] = useState<MorphStage>("shapesA");
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setStage(NEXT_STAGE[stage]);
+    }, STAGE_DURATIONS[stage]);
+    return () => window.clearTimeout(id);
+  }, [stage]);
+
+  const isShapes = stage !== "word";
+
+  return (
+    <span
+      onMouseEnter={() => {
+        if (stage === "word") setStage("shapesA");
+      }}
+      aria-label="shape"
+      className="relative inline-flex items-baseline cursor-default select-none"
+    >
+      {/* Subtle vector selection frame while geometric shapes warp and transform */}
+      <motion.span
+        aria-hidden="true"
+        initial={false}
+        animate={{
+          opacity: isShapes ? 1 : 0,
+          scaleX: stage === "shapesB" ? 1.03 : 1,
+          scaleY: stage === "shapesB" ? 0.96 : 1,
+        }}
+        transition={{ type: "spring", stiffness: 280, damping: 20 }}
+        className="pointer-events-none absolute -inset-x-1.5 -inset-y-1 border border-dashed border-[#E4062F]/55"
+      >
+        <span className="absolute -top-[3px] -left-[3px] h-[5px] w-[5px] bg-[#E4062F]" />
+        <span className="absolute -top-[3px] -right-[3px] h-[5px] w-[5px] bg-[#E4062F]" />
+        <span className="absolute -bottom-[3px] -left-[3px] h-[5px] w-[5px] bg-[#E4062F]" />
+        <span className="absolute -bottom-[3px] -right-[3px] h-[5px] w-[5px] bg-[#E4062F]" />
+      </motion.span>
+
+      {SHAPE_LETTERS.map((item, idx) => (
+        <span
+          key={`${item.char}-${idx}`}
+          aria-hidden="true"
+          className="relative inline-flex items-center justify-center"
+        >
+          {/* Shape Set A */}
+          <motion.span
+            initial={false}
+            animate={
+              stage === "shapesA"
+                ? { opacity: 1, scale: 1, rotate: 0, skewX: 0 }
+                : { opacity: 0, scale: 0.25, rotate: 60, skewX: -12 }
+            }
+            transition={{
+              type: "spring",
+              stiffness: 320,
+              damping: 20,
+              delay: idx * 0.045,
+            }}
+            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+          >
+            <GeometricPrimitive kind={item.shapeA} color={item.colorA} />
+          </motion.span>
+
+          {/* Shape Set B (warps from Set A before morphing into letters) */}
+          <motion.span
+            initial={false}
+            animate={
+              stage === "shapesB"
+                ? { opacity: 1, scale: 1, rotate: 0, skewX: 0 }
+                : stage === "shapesA"
+                  ? { opacity: 0, scale: 0.25, rotate: -60, skewX: 12 }
+                  : { opacity: 0, scale: 0.15, rotate: 85, skewX: -10 }
+            }
+            transition={{
+              type: "spring",
+              stiffness: 320,
+              damping: 20,
+              delay: idx * 0.045,
+            }}
+            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+          >
+            <GeometricPrimitive kind={item.shapeB} color={item.colorB} />
+          </motion.span>
+
+          {/* Actual typographic letter emerging from the warped shapes */}
+          <motion.span
+            initial={false}
+            animate={
+              stage === "word"
+                ? { opacity: 1, scale: 1, y: 0, rotate: 0 }
+                : { opacity: 0, scale: 0.25, y: 5, rotate: -16 }
+            }
+            transition={{
+              type: "spring",
+              stiffness: 340,
+              damping: 22,
+              delay: stage === "word" ? idx * 0.055 + 0.04 : idx * 0.03,
+            }}
+            className="inline-block"
+          >
+            {item.char}
+          </motion.span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export default function VinylShelf({
   records,
   activeId,
@@ -114,12 +268,40 @@ export default function VinylShelf({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -24, scale: 0.98 }}
       transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-      className="w-full h-full flex flex-col justify-between pt-2 sm:pt-3 pb-0"
+      className="w-full h-full flex flex-col justify-between pt-6 sm:pt-8 lg:pt-10 xl:pt-12 pb-0"
     >
-      {/* Top-Left Brand Tagline (Lorem Ipsum placeholder) */}
-      <div className="w-full max-w-[620px] pr-4">
-        <p className="font-display font-bold text-lg sm:text-xl lg:text-[24px] xl:text-[28px] leading-[1.15] tracking-tight text-[var(--ink)]">
-          Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore.
+      {/* Top-Left Intro Block */}
+      <div className="w-full pr-4">
+        <h1 className="font-sans font-extrabold text-2xl sm:text-3xl lg:text-[34px] xl:text-[42px] 2xl:text-[46px] leading-[1.08] tracking-tight text-[var(--ink)] lg:whitespace-nowrap">
+          Good{" "}
+          <span className="relative inline-block px-0.5">
+            ideas
+            <svg
+              viewBox="0 0 160 66"
+              fill="none"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-x-[15%] -inset-y-[22%] w-[130%] h-[144%] overflow-visible"
+            >
+              <motion.path
+                d="M 52 16 C 18 24, 4 40, 14 52 C 26 64, 102 64, 138 48 C 160 38, 160 16, 132 10 C 110 5, 86 6, 70 9"
+                stroke="#E4062F"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 0.85, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </svg>
+          </span>{" "}
+          deserve to take <MorphingShapeWord />.
+        </h1>
+
+        <p className="mt-3 font-sans text-[18px] leading-relaxed text-[var(--ink)] w-full lg:w-[820px] xl:w-[860px]">
+          Every project starts somewhere: an idea, a problem, a possibility. I turn those starting points{" "}
+          <br className="hidden lg:inline" />
+          into thoughtful digital experiences through the craft of web design and development.
         </p>
       </div>
 
@@ -197,7 +379,7 @@ export default function VinylShelf({
               <div
                 className={`absolute top-[2.5%] right-[2.5%] w-[95%] aspect-square transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   isHovered && !isDragging
-                    ? "translate-x-[34%] rotate-[30deg] opacity-100 pointer-events-auto"
+                    ? "translate-x-[24%] rotate-[30deg] opacity-100 pointer-events-auto"
                     : "translate-x-0 rotate-0 opacity-0 pointer-events-none"
                 }`}
               >
@@ -216,14 +398,20 @@ export default function VinylShelf({
                 <img
                   src={record.cover}
                   alt={record.title}
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] pointer-events-none"
+                  className="absolute inset-0 w-full h-full object-cover pointer-events-none"
                   draggable={false}
+                />
+
+                {/* Subtle full-cover dark overlay so sleeve text pops cleanly */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-black/25"
                 />
 
                 {/* Top strip: 78px at rest, 89px when scaled to 0.88 (89 * 0.88 ≈ 78px) so top & bottom padding stay equal */}
                 <div
                   style={{ height: isAboveHovered ? 89 : 78 }}
-                  className="relative z-10 px-5 sm:px-6 bg-gradient-to-b from-black/80 via-black/45 to-transparent flex items-center justify-between gap-2.5 shrink-0"
+                  className="relative z-10 px-5 sm:px-6 bg-gradient-to-b from-black/85 via-black/55 to-transparent flex items-center justify-between gap-2.5 shrink-0"
                 >
                   <div className="flex items-baseline gap-2.5 min-w-0">
                     <span className="font-mono text-base sm:text-lg font-bold tracking-tight shrink-0">
@@ -241,7 +429,7 @@ export default function VinylShelf({
                 </div>
 
                 {/* Bottom info inside the square cover */}
-                <div className="relative z-10 px-5 sm:px-6 pb-4 pt-6 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex items-end justify-between gap-3">
+                <div className="relative z-10 px-5 sm:px-6 pb-4 pt-6 bg-gradient-to-t from-black/85 via-black/50 to-transparent flex items-end justify-between gap-3">
                   <p className="font-sans text-xs sm:text-sm font-medium text-white/80 line-clamp-2">
                     {record.tagline}
                   </p>

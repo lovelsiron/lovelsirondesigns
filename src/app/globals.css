@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme {
+@theme inline {
   --color-dark: #161616;
   --color-paper: #F2F2F2;
   --color-accent: #E4062F;
@@ -62,9 +62,9 @@
   --deck-knob-dot: #7a7a7a;
   --deck-fader: #8e8e8e;
   --deck-text: rgba(22, 22, 22, 0.65);
-  --vinyl-black: #2b2b2b;
-  --vinyl-deadwax: #202020;
-  --vinyl-bed: #1e1e1e;
+  --vinyl-black: #000000;
+  --vinyl-deadwax: #000000;
+  --vinyl-bed: #000000;
   --vinyl-groove: rgba(242, 242, 242, 0.65);
   --shadow-color: #090909;
   --topo-stroke: rgba(242, 242, 242, 0.065);
@@ -84,6 +84,61 @@ body {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle distressed analog grunge paper & print texture behind the stage */
+.grunge-backdrop {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.grunge-clouds {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 600 600' preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.016 0.022' numOctaves='5' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.08  0 0 0 0 0.08  0 0 0 0 0.08  0 0 0 1.4 -0.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: cover;
+  opacity: 0.28;
+  mix-blend-mode: multiply;
+}
+
+.grunge-speckles {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 320 320' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.42' numOctaves='3' seed='19' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.08  0 0 0 0 0.08  0 0 0 0 0.08  0 0 0 4.5 -3.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  background-size: 320px 320px;
+  opacity: 0.38;
+  mix-blend-mode: multiply;
+}
+
+.grunge-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 18% 22%, rgba(22, 22, 22, 0.07) 0%, transparent 52%),
+    radial-gradient(ellipse at 82% 78%, rgba(22, 22, 22, 0.08) 0%, transparent 54%),
+    radial-gradient(ellipse at center, transparent 52%, rgba(22, 22, 22, 0.14) 100%);
+}
+
+.dark .grunge-clouds {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 600 600' preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='gd'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.016 0.022' numOctaves='5' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.92  0 0 0 0 0.92  0 0 0 0 0.92  0 0 0 1.4 -0.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23gd)'/%3E%3C/svg%3E");
+  opacity: 0.025;
+  mix-blend-mode: screen;
+}
+
+.dark .grunge-speckles {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 320 320' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='sd'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.42' numOctaves='3' seed='19' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.92  0 0 0 0 0.92  0 0 0 0 0.92  0 0 0 4.5 -3.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23sd)'/%3E%3C/svg%3E");
+  opacity: 0.035;
+  mix-blend-mode: screen;
+}
+
+.dark .grunge-vignette {
+  background:
+    radial-gradient(ellipse at 20% 25%, rgba(255, 255, 255, 0.008) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 75%, rgba(255, 255, 255, 0.006) 0%, transparent 52%),
+    radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.2) 100%);
 }
 
 /* giuligartner.com style Grain/Noise effect */

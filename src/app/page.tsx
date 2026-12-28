@@ -16,12 +16,20 @@ interface DragState {
   discSize: number;
 }
 
+const DEFAULT_BG_MUSIC = "/audio/bg-music.mp3";
+
 export default function Home() {
   const [activeId, setActiveId] = useState<VinylRecord["id"] | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [rpm, setRpm] = useState<33 | 45>(33);
+  const [selectedTrackIdx, setSelectedTrackIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(0.2);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
 
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const needsGestureRef = useRef(false);
+  const playbackStateRef = useRef({ isPlaying: true, isMuted: false, volume: 0.2 });
   const turntableBoxRef = useRef<HTMLDivElement | null>(null);
   const didDragRef = useRef(false);
   const pendingDragRef = useRef<{
@@ -37,25 +45,92 @@ export default function Home() {
     : -1;
   const activeRecord = activeIndex >= 0 ? VINYL_RECORDS[activeIndex] : null;
   const isShowcaseOpen = activeRecord !== null;
+  const desiredAudioSrc = activeRecord?.audio ?? DEFAULT_BG_MUSIC;
+  const audioSrc = desiredAudioSrc === failedSrc ? DEFAULT_BG_MUSIC : desiredAudioSrc;
+
+  const tryPlayAudio = useCallback(() => {
+    const audio = audioRef.current;
+    const { isPlaying: playing, isMuted: muted, volume: vol } = playbackStateRef.current;
+    if (!audio) return;
+
+    audio.muted = muted;
+    audio.volume = vol;
+
+    if (!playing || muted || vol <= 0) {
+      audio.pause();
+      return;
+    }
+
+    audio
+      .play()
+      .then(() => {
+        needsGestureRef.current = false;
+      })
+      .catch(() => {
+        // Browser autoplay policy requires a user gesture on a cold tab
+        needsGestureRef.current = true;
+      });
+  }, []);
+
+  // Sync background/album audio playback, mute, and volume with turntable state
+  useEffect(() => {
+    playbackStateRef.current = { isPlaying, isMuted, volume };
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    audio.muted = isMuted;
+    audio.volume = volume;
+
+    if (isPlaying && !isMuted && volume > 0) {
+      tryPlayAudio();
+    } else {
+      needsGestureRef.current = false;
+      audio.pause();
+    }
+  }, [audioSrc, isPlaying, isMuted, volume, tryPlayAudio]);
+
+  // If browser blocked initial autoplay on load, start automatically on the very first interaction
+  useEffect(() => {
+    const unlockAudio = () => {
+      if (!needsGestureRef.current) return;
+      tryPlayAudio();
+    };
+
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("touchstart", unlockAudio, { passive: true });
+    window.addEventListener("keydown", unlockAudio);
+    return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("touchstart", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
+  }, [tryPlayAudio]);
+
+  const handleAudioError = useCallback(() => {
+    if (audioSrc !== DEFAULT_BG_MUSIC) {
+      setFailedSrc(audioSrc);
+    }
+  }, [audioSrc]);
 
   const handleSelectRecord = useCallback((record: VinylRecord) => {
     setActiveId(record.id);
-    setRpm(record.rpm);
+    setSelectedTrackIdx(0);
     setIsPlaying(true);
   }, []);
 
+  // Return to homepage / default view and revert back to original bg music
   const handleEject = useCallback(() => {
-    setIsPlaying(false);
     setActiveId(null);
+    setSelectedTrackIdx(0);
+    setIsPlaying(true);
   }, []);
 
   const handleTogglePlay = useCallback(() => {
-    if (!activeId) return;
     setIsPlaying((prev) => !prev);
-  }, [activeId]);
+  }, []);
 
-  const handleToggleRpm = useCallback(() => {
-    setRpm((prev) => (prev === 33 ? 45 : 33));
+  const handleToggleMute = useCallback(() => {
+    setIsMuted((prev) => !prev);
   }, []);
 
   const handleStepRecord = useCallback(
@@ -65,21 +140,32 @@ export default function Home() {
         (base + direction + VINYL_RECORDS.length) % VINYL_RECORDS.length;
       const nextRecord = VINYL_RECORDS[nextIndex];
       setActiveId(nextRecord.id);
-      setRpm(nextRecord.rpm);
+      setSelectedTrackIdx(0);
       setIsPlaying(true);
     },
     [activeIndex]
   );
 
-  const handleShuffle = useCallback(() => {
-    const candidates = VINYL_RECORDS.filter((r) => r.id !== activeId);
-    const pick =
-      candidates[Math.floor(Math.random() * candidates.length)] ??
-      VINYL_RECORDS[0];
-    setActiveId(pick.id);
-    setRpm(pick.rpm);
+  // Lower-left rotary knob: play a random item from Web Development & Design or Graphics
+  const handleRandomWorkItem = useCallback(() => {
+    const workRecords = VINYL_RECORDS.filter(
+      (r) => r.id === "web" || r.id === "graphics"
+    );
+    const allItems = workRecords.flatMap((record) =>
+      (record.tracks ?? []).map((_, trackIdx) => ({ record, trackIdx }))
+    );
+    if (allItems.length === 0) return;
+
+    const candidates = allItems.filter(
+      (item) => !(item.record.id === activeId && item.trackIdx === selectedTrackIdx)
+    );
+    const pool = candidates.length > 0 ? candidates : allItems;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+
+    setActiveId(pick.record.id);
+    setSelectedTrackIdx(pick.trackIdx);
     setIsPlaying(true);
-  }, [activeId]);
+  }, [activeId, selectedTrackIdx]);
 
   // Hit-test pointer position against turntable drop zone (with generous padding)
   const checkOverDeck = useCallback((x: number, y: number) => {
@@ -176,7 +262,7 @@ export default function Home() {
 
       if (e.key === "Escape" && activeId) {
         handleEject();
-      } else if (e.key === " " && activeId && !isInteractive) {
+      } else if (e.key === " " && !isInteractive) {
         e.preventDefault();
         handleTogglePlay();
       } else if (e.key === "ArrowLeft" && activeId && !isInteractive) {
@@ -192,9 +278,23 @@ export default function Home() {
 
   return (
     <main className="relative h-dvh w-full overflow-hidden flex flex-col">
+      {/* Background & album music player — defaults to public/audio/bg-music.mp3 */}
+      <audio
+        ref={audioRef}
+        src={audioSrc}
+        autoPlay={!isMuted}
+        muted={isMuted}
+        loop
+        preload="auto"
+        onCanPlay={tryPlayAudio}
+        onError={handleAudioError}
+      />
+
       <MinimalHeader
         activeRecord={activeRecord}
         isPlaying={isPlaying}
+        isMuted={isMuted}
+        onToggleMute={handleToggleMute}
         onReset={handleEject}
       />
 
@@ -221,6 +321,8 @@ export default function Home() {
               <RecordSleeveView
                 key={activeRecord.id}
                 record={activeRecord}
+                selectedTrackIdx={selectedTrackIdx}
+                onSelectTrack={setSelectedTrackIdx}
                 onClose={handleEject}
                 onPrev={() => handleStepRecord(-1)}
                 onNext={() => handleStepRecord(1)}
@@ -254,12 +356,12 @@ export default function Home() {
             <Turntable
               activeRecord={activeRecord}
               isPlaying={isPlaying}
-              rpm={rpm}
+              volume={volume}
+              isMuted={isMuted}
               isDropTarget={Boolean(dragState?.isOverDeck)}
               onTogglePlay={handleTogglePlay}
-              onToggleRpm={handleToggleRpm}
-              onNext={() => handleStepRecord(1)}
-              onShuffle={handleShuffle}
+              onRandomWork={handleRandomWorkItem}
+              onVolumeChange={setVolume}
               onEject={handleEject}
             />
           </div>
@@ -271,7 +373,7 @@ export default function Home() {
             }`}
           >
             <span className="h-2 w-2 rounded-full bg-accent shrink-0" />
-            <p className="font-sans font-semibold text-xs xl:text-sm tracking-tight">
+            <p className="font-sans font-semibold text-[16px] tracking-tight">
               drag a vinyl record onto the turntable
               <span className="font-normal text-[var(--muted)]"> — or click a sleeve to play</span>
             </p>
@@ -279,7 +381,7 @@ export default function Home() {
         </motion.div>
 
         {/* Lower-right footer anchored below the turntable */}
-        <footer className="hidden lg:flex fixed lg:absolute right-6 sm:right-10 lg:right-20 xl:right-28 bottom-5 sm:bottom-6 z-30 items-center justify-end gap-3.5 sm:gap-5 text-sm xl:text-[15px] text-[var(--muted)]">
+        <footer className="hidden lg:flex fixed lg:absolute right-6 sm:right-10 lg:right-20 xl:right-28 bottom-5 sm:bottom-6 z-30 items-center justify-end gap-3.5 sm:gap-5 text-[16px] text-[var(--muted)]">
           <span className="font-mono tracking-tight">
             © 2026 All Rights Reserved
           </span>
@@ -293,7 +395,7 @@ export default function Home() {
           <span aria-hidden="true" className="opacity-35">·</span>
           <div className="flex items-center gap-3">
             <a
-              href="https://www.linkedin.com"
+              href="https://www.linkedin.com/in/lovellsiron/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="LinkedIn"
@@ -310,11 +412,11 @@ export default function Home() {
               </svg>
             </a>
             <a
-              href="https://www.upwork.com"
+              href="https://www.behance.net/lovel_designs"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Upwork"
-              title="Upwork"
+              aria-label="Behance"
+              title="Behance"
               className="text-[var(--ink)]/80 hover:text-accent transition-colors"
             >
               <svg
@@ -323,7 +425,7 @@ export default function Home() {
                 className="w-[18px] h-[18px] xl:w-5 xl:h-5"
                 aria-hidden="true"
               >
-                <path d="M18.561 13.158c-1.102 0-2.135-.467-3.074-1.227l.228-1.076.008-.042c.207-1.143.849-3.06 2.839-3.06 1.492 0 2.703 1.212 2.703 2.703-.001 1.489-1.212 2.702-2.704 2.702zm0-8.14c-2.539 0-4.51 1.649-5.31 4.366-1.22-1.834-2.148-4.036-2.687-5.892H7.828v7.112c-.002 1.406-1.141 2.546-2.547 2.548-1.405-.002-2.543-1.143-2.545-2.548V3.492H0v7.112c0 2.914 2.37 5.303 5.281 5.303 2.913 0 5.283-2.389 5.283-5.303v-1.19c.529 1.107 1.182 2.229 1.974 3.221l-1.673 7.873h2.797l1.213-5.71c1.063.679 2.285 1.109 3.686 1.109 3 0 5.439-2.452 5.439-5.45 0-3-2.439-5.439-5.439-5.439z" />
+                <path d="M22 7h-7v-2h7v2zm1.726 10c-.442 1.297-2.029 3-5.101 3-3.074 0-5.564-1.729-5.564-5.675 0-3.91 2.325-5.92 5.466-5.92 3.082 0 4.964 1.782 5.375 4.426.078.506.109 1.188.095 2.14H15.97c.13 3.211 3.483 3.312 4.588 2.029h3.168zm-7.686-4h4.965c-.105-1.547-1.136-2.219-2.477-2.219-1.466 0-2.277.768-2.488 2.219zm-9.574 6.988H0V5.021h6.953c5.476.081 5.58 5.444 2.72 6.906 3.461 1.26 3.577 8.061-3.207 8.061zM3 11h3.584c2.508 0 2.906-3-.312-3H3v3zm3.391 3H3v3.016h3.341c3.055 0 2.868-3.016.05-3.016z" />
               </svg>
             </a>
           </div>
