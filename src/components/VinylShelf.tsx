@@ -261,22 +261,29 @@ export default function VinylShelf({
   didDragRef,
 }: VinylShelfProps) {
   const [hoveredId, setHoveredId] = useState<VinylRecord["id"] | null>(null);
+  const [mobileHoveredId, setMobileHoveredId] = useState<VinylRecord["id"] | null>(
+    null
+  );
 
   return (
     <motion.div
+      style={{ willChange: "transform, opacity" }}
       initial={{ opacity: 0, x: -24 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{
         opacity: 0,
-        x: -160,
-        transition: { duration: 0.42, delay: 0.1, ease: [0.22, 1, 0.36, 1] },
+        x: -240,
+        transition: {
+          x: { duration: 0.56, delay: 0.14, ease: [0.22, 1, 0.36, 1] },
+          opacity: { duration: 0.44, delay: 0.22, ease: [0.22, 1, 0.36, 1] },
+        },
       }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className="w-full h-full flex flex-col py-0"
     >
-      {/* Top-Left Intro Block — centered vertically so space above (logo) and below (album covers) stays balanced */}
-      <div className="flex-1 min-h-0 flex flex-col justify-center pb-2 w-full pr-4">
-        <h1 className="font-sans font-extrabold text-2xl sm:text-3xl lg:text-[34px] xl:text-[42px] 2xl:text-[46px] leading-[1.08] tracking-tight text-[var(--ink)] lg:whitespace-nowrap">
+      {/* Intro Block — compact & fluid on phones/tablets, balanced above sleeves on desktop */}
+      <div className="shrink-0 lg:flex-1 lg:min-h-0 flex flex-col justify-start lg:justify-center pb-2 lg:pb-2 w-full pr-0 lg:pr-4">
+        <h1 className="font-sans font-extrabold text-[23px] sm:text-[32px] md:text-[38px] lg:text-[32px] xl:text-[42px] 2xl:text-[46px] leading-[1.12] lg:leading-[1.08] tracking-tight text-[var(--ink)] xl:whitespace-nowrap">
           Good{" "}
           <span className="relative inline-block px-0.5">
             ideas
@@ -302,17 +309,168 @@ export default function VinylShelf({
           deserve to take <MorphingShapeWord />.
         </h1>
 
-        <p className="mt-3 font-sans text-[18px] leading-relaxed text-[var(--ink)] w-full lg:w-[820px] xl:w-[860px]">
+        <p className="mt-2 sm:mt-3 font-sans text-[13.5px] sm:text-[15.5px] md:text-[16.5px] lg:text-[16px] xl:text-[18px] leading-snug sm:leading-relaxed text-[var(--ink)] w-full max-w-[600px] lg:w-[min(56vw,780px)] xl:w-[860px] xl:max-w-none">
           Every project starts somewhere: an idea, a problem, a possibility. I turn those starting points{" "}
-          <br className="hidden lg:inline" />
+          <br className="hidden xl:inline" />
           into thoughtful digital experiences through the craft of web design and development.
         </p>
       </div>
 
-      {/* Bottom-Left Stack of Larger 1:1 Square Album Covers pushed down toward bottom edge */}
+      {/* MOBILE & TABLET PORTRAIT (< lg): HORIZONTAL OVERLAPPING VINYL STACK */}
+      <div
+        onMouseLeave={() => setMobileHoveredId(null)}
+        className="flex lg:hidden flex-1 min-h-0 w-full items-center justify-center py-2"
+      >
+        <div
+          style={{
+            ["--sleeve-s" as string]: "min(43vw, 224px, 24dvh)",
+          }}
+          className="relative flex items-center justify-center w-full overflow-visible"
+        >
+          {records.map((record, idx) => {
+            const isActive = activeId === record.id;
+            const isDragging = draggingId === record.id;
+            const isDimmed = draggingId !== null && !isDragging;
+            const isHovered = mobileHoveredId === record.id;
+            const accentColor = SLEEVE_ACCENTS[idx % SLEEVE_ACCENTS.length];
+            const num = String(idx + 1).padStart(2, "0");
+
+            return (
+              <motion.button
+                key={`h-${record.id}`}
+                type="button"
+                onPointerDown={(e) => onPointerStart(record, e)}
+                onMouseEnter={() => setMobileHoveredId(record.id)}
+                onFocus={() => setMobileHoveredId(record.id)}
+                onBlur={(e) => {
+                  if (
+                    !e.currentTarget.parentElement?.contains(
+                      e.relatedTarget as Node | null
+                    )
+                  ) {
+                    setMobileHoveredId(null);
+                  }
+                }}
+                onClick={() => {
+                  if (didDragRef.current) {
+                    didDragRef.current = false;
+                    return;
+                  }
+                  onSelect(record);
+                }}
+                initial={{ opacity: 0, x: -16 }}
+                animate={{
+                  opacity: isDimmed ? 0.28 : 1,
+                  y: isHovered && !draggingId ? -14 : 0,
+                  scale: isHovered && !draggingId ? 1.03 : 1,
+                }}
+                transition={{
+                  duration: 0.26,
+                  delay: mobileHoveredId || draggingId ? 0 : idx * 0.05,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                style={{
+                  width: "var(--sleeve-s)",
+                  height: "var(--sleeve-s)",
+                  marginLeft:
+                    idx > 0 ? "calc(-1 * var(--sleeve-s) * 0.63)" : undefined,
+                  zIndex: isHovered ? 50 : (records.length - idx) * 10,
+                }}
+                className="group relative shrink-0 text-left focus:outline-none cursor-grab active:cursor-grabbing touch-none select-none"
+              >
+                {/* Vinyl disc peeking UPWARD out of the horizontally stacked sleeve */}
+                <div
+                  className={`absolute left-[4%] top-[4%] w-[92%] aspect-square transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    isHovered && !isDragging
+                      ? "-translate-y-[26%] rotate-[24deg] opacity-100"
+                      : "translate-y-0 rotate-0 opacity-0 pointer-events-none"
+                  }`}
+                >
+                  <VinylPeekDisc accent={accentColor} cover={record.cover} />
+                </div>
+
+                {/* Square 1:1 Album Sleeve */}
+                <div
+                  className={`relative z-10 w-full h-full overflow-hidden bg-[#161616] text-white flex flex-col justify-between border border-white/10 transition-shadow duration-200 ${
+                    isDragging || isActive || isHovered
+                      ? "shadow-[4px_4px_0_#E4062F]"
+                      : "shadow-[0_10px_22px_rgba(0,0,0,0.38)]"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={record.cover}
+                    alt={record.title}
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                    draggable={false}
+                  />
+
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-black/25"
+                  />
+
+                  {/* Exposed RIGHT spine label for records 02, 03, 04 stacked horizontally behind 01 */}
+                  {idx > 0 && !isHovered && (
+                    <div className="pointer-events-none absolute inset-y-0 right-0 w-[37%] z-20 bg-gradient-to-l from-black/92 via-black/72 to-transparent flex flex-col items-center justify-between py-2.5 px-1">
+                      <span className="font-mono text-[11px] sm:text-xs font-bold tracking-tight text-white">
+                        {num}
+                      </span>
+                      <span
+                        style={{ writingMode: "vertical-rl" }}
+                        className="font-display font-bold text-[10px] sm:text-[12px] tracking-tight uppercase text-white/95 truncate max-h-[68%] rotate-180"
+                      >
+                        {record.shortTitle}
+                      </span>
+                      {record.id === "contact" ? (
+                        <span className="h-2 w-2 rounded-full bg-accent shrink-0" />
+                      ) : (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white/35 shrink-0" />
+                      )}
+                    </div>
+                  )}
+
+                  {/* Full Top Strip (always shown on frontmost 01 sleeve, or any sleeve when hovered/focused) */}
+                  {(idx === 0 || isHovered) && (
+                    <div className="relative z-10 px-2.5 sm:px-3.5 py-2 sm:py-2.5 bg-gradient-to-b from-black/88 via-black/55 to-transparent flex items-center justify-between gap-1.5 shrink-0">
+                      <div className="flex items-baseline gap-1.5 min-w-0">
+                        <span className="font-mono text-xs sm:text-sm font-bold tracking-tight shrink-0">
+                          {num}
+                        </span>
+                        <span className="font-display font-bold text-[11px] sm:text-[13px] tracking-tight uppercase truncate">
+                          {record.shortTitle}
+                        </span>
+                      </div>
+                      {record.id === "contact" && (
+                        <span className="shrink-0 px-1.5 py-0.5 bg-accent text-white font-mono text-[7px] font-bold tracking-[0.1em] uppercase">
+                          LTD
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Bottom Tagline (frontmost 01 or hovered) */}
+                  {(idx === 0 || isHovered) && (
+                    <div className="relative z-10 px-2.5 sm:px-3.5 pb-2 pt-4 bg-gradient-to-t from-black/88 via-black/50 to-transparent flex items-end justify-between gap-2">
+                      <span className="font-sans text-[10px] sm:text-[11px] font-medium text-white/80 line-clamp-1">
+                        {record.title}
+                      </span>
+                      <span className="font-mono text-[8px] sm:text-[9px] font-bold tracking-[0.12em] uppercase text-white/90 shrink-0">
+                        {record.side}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </motion.button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* DESKTOP (lg+): Original Bottom-Left Vertical Stack of 1:1 Square Album Covers */}
       <div
         onMouseLeave={() => setHoveredId(null)}
-        className="relative shrink-0 w-full max-w-[520px] lg:max-w-[600px] xl:max-w-[680px] -mb-32 sm:-mb-40 lg:-mb-52 xl:-mb-64"
+        className="hidden lg:block relative shrink-0 w-full max-w-[520px] lg:max-w-[540px] xl:max-w-[680px] -mb-32 sm:-mb-40 lg:-mb-48 xl:-mb-64"
       >
         {(() => {
           const orderedRecords = [...records].reverse();

@@ -4,9 +4,12 @@ export interface TrackItem {
   number: string;
   title: string;
   subtitle: string;
+  category: string;
   year: string;
+  dateCreated: string;
   description: string;
   tags: string[];
+  cover?: string;
   link?: string;
 }
 
@@ -51,43 +54,63 @@ export const VINYL_RECORDS: VinylRecord[] = [
     tracks: [
       {
         number: "01",
-        title: "Aurum & Co",
-        subtitle: "Brand Website & Editorial Store",
+        title: "Turntable Portfolio",
+        subtitle: "Interactive Vinyl Listening Room",
+        category: "Web Dev",
         year: "2026",
+        dateCreated: "Mar 2026",
         description:
-          "A restrained commerce experience balancing bold typography, smooth product reveals, and fast Next.js rendering.",
-        tags: ["Next.js", "TypeScript", "Motion"],
-        link: "#aurum",
+          "This very vinyl listening room—single-viewport storytelling inspired by analog sleeves, Spider-Verse energy, and studio hardware.",
+        tags: ["Next.js", "TypeScript", "Framer Motion", "Tailwind"],
+        link: "#turntable",
       },
       {
         number: "02",
-        title: "Pulse Care UI/UX",
-        subtitle: "Medical Dashboard & Design System",
-        year: "2025",
+        title: "Aurum & Co",
+        subtitle: "Brand Website & Editorial Store",
+        category: "Web Design",
+        year: "2026",
+        dateCreated: "Jan 2026",
         description:
-          "Calm, high-clarity clinical interface system designed to reduce cognitive load across scheduling and patient records.",
-        tags: ["UI/UX", "Design System", "React"],
-        link: "#pulse",
+          "A restrained commerce experience balancing bold typography, smooth product reveals, and fast Next.js rendering.",
+        tags: ["Figma", "Next.js", "Tailwind", "Motion"],
+        link: "#aurum",
       },
       {
         number: "03",
-        title: "Mono Journal",
-        subtitle: "Interactive Publishing Platform",
+        title: "Pulse Care UI/UX",
+        subtitle: "Medical Dashboard & Design System",
+        category: "UI/UX",
         year: "2025",
+        dateCreated: "Oct 2025",
         description:
-          "Grid-driven digital publication with tactile page transitions, dark/light optics, and custom reading controls.",
-        tags: ["Web Design", "Tailwind", "CMS"],
-        link: "#mono",
+          "Calm, high-clarity clinical interface system designed to reduce cognitive load across scheduling and patient records.",
+        tags: ["Figma", "UI/UX", "Design System", "React"],
+        link: "#pulse",
       },
       {
         number: "04",
-        title: "Turntable Portfolio",
-        subtitle: "Creative Direction & Frontend",
-        year: "2026",
+        title: "Mono Journal",
+        subtitle: "Interactive Publishing Platform",
+        category: "Web Dev",
+        year: "2025",
+        dateCreated: "Jul 2025",
         description:
-          "This very vinyl listening room—single-viewport storytelling inspired by analog sleeves and studio hardware.",
-        tags: ["Concept", "Framer Motion", "Next.js"],
-        link: "#turntable",
+          "Grid-driven digital publication with tactile page transitions, dark/light optics, and custom reading controls.",
+        tags: ["HTML/CSS", "JavaScript", "WordPress", "Elementor"],
+        link: "#mono",
+      },
+      {
+        number: "05",
+        title: "Velocity Funnel Studio",
+        subtitle: "High-Converting SaaS Landing & CRM",
+        category: "Web Design",
+        year: "2025",
+        dateCreated: "Apr 2025",
+        description:
+          "End-to-end landing experience and automated lead pipeline built for rapid campaign testing and high conversion.",
+        tags: ["GoHighLevel", "UI/UX", "CSS", "Figma"],
+        link: "#velocity",
       },
     ],
   },
@@ -106,38 +129,57 @@ export const VINYL_RECORDS: VinylRecord[] = [
       {
         number: "01",
         title: "Abstract Form Lab",
-        subtitle: "Generative & Print Series",
+        subtitle: "Generative & Print Poster Series",
+        category: "Posters",
         year: "2026",
+        dateCreated: "Feb 2026",
         description:
           "An ongoing visual study exploring negative space, analog ink grain, and stark crimson focal balance.",
-        tags: ["Art Direction", "Print", "Poster"],
+        tags: ["Photoshop", "Illustrator", "Print"],
       },
       {
         number: "02",
         title: "Apex Geometrics",
-        subtitle: "Logo & Identity System",
+        subtitle: "Logo & Visual Identity System",
+        category: "Branding",
         year: "2025",
+        dateCreated: "Nov 2025",
         description:
           "Sharp modular monogram and visual identity built to scale effortlessly from favicon to large-format print.",
-        tags: ["Logo", "Branding", "Vector"],
+        tags: ["Illustrator", "Branding", "Vector"],
       },
       {
         number: "03",
         title: "Echo Session Posters",
         subtitle: "Music & Event Key Visuals",
+        category: "Posters",
         year: "2025",
+        dateCreated: "Aug 2025",
         description:
           "Limited-edition Swiss-inspired gig posters pairing bold grotesque layouts with textured monochrome imagery.",
-        tags: ["Typography", "Editorial", "Riso"],
+        tags: ["Photoshop", "Typography", "Editorial"],
       },
       {
         number: "04",
         title: "Kino Type Studies",
-        subtitle: "Motion & Display Lettering",
-        year: "2024",
+        subtitle: "Display Lettering & Social Kit",
+        category: "Social Media",
+        year: "2025",
+        dateCreated: "May 2025",
         description:
           "Experimental title frames and social visual kits crafted for independent film nights and creative drops.",
-        tags: ["Lettering", "Social Kit", "Identity"],
+        tags: ["Photoshop", "Canva", "Lettering"],
+      },
+      {
+        number: "05",
+        title: "Cinco Streetwear Drop",
+        subtitle: "Campaign Visuals & Merch Graphics",
+        category: "Branding",
+        year: "2024",
+        dateCreated: "Dec 2024",
+        description:
+          "High-contrast editorial photography treatments, lookbook layouts, and apparel print graphics.",
+        tags: ["Lightroom", "Photoshop", "Illustrator"],
       },
     ],
   },

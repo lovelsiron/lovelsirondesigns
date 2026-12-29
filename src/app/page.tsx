@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X } from "lucide-react";
 import { VINYL_RECORDS, VinylRecord } from "@/data/records";
 import MinimalHeader from "@/components/MinimalHeader";
 import VinylShelf, { VinylPeekDisc } from "@/components/VinylShelf";
@@ -10,6 +9,7 @@ import RecordSleeveView from "@/components/RecordSleeveView";
 import Turntable from "@/components/Turntable";
 import NowPlayingBar from "@/components/NowPlayingBar";
 import SpiderWebFan from "@/components/SpiderWebFan";
+import Cover3DModal from "@/components/Cover3DModal";
 import { playVinylSnapSfx, playWebThwipSfx } from "@/lib/vinylAudioSfx";
 
 interface DragState {
@@ -67,7 +67,20 @@ export default function Home() {
   const playbackStateRef = useRef({ isPlaying: true, isMuted: false, volume: 0.2 });
   const choreographyTimersRef = useRef<number[]>([]);
   const turntableBoxRef = useRef<HTMLDivElement | null>(null);
+  const mobileTurntableBoxRef = useRef<HTMLDivElement | null>(null);
   const didDragRef = useRef(false);
+
+  const getVisibleTurntableBox = useCallback(() => {
+    const desktop = turntableBoxRef.current;
+    if (desktop && desktop.getBoundingClientRect().width > 0) {
+      return desktop;
+    }
+    const mobile = mobileTurntableBoxRef.current;
+    if (mobile && mobile.getBoundingClientRect().width > 0) {
+      return mobile;
+    }
+    return desktop ?? mobile;
+  }, []);
   const pendingDragRef = useRef<{
     record: VinylRecord;
     startX: number;
@@ -199,7 +212,19 @@ export default function Home() {
         setIsPlaying(true);
         setDeckPhase("armDrop");
 
-        // Wait until tonearm has swung onto the spinning vinyl (playing) -> web-thwip vinyl shelf off-left while turntable slides right
+        // On phones & portrait tablets (< 1024px), open showcase smoothly right after the arm drops onto the bottom turntable
+        if (window.innerWidth < 1024) {
+          const mobileOpenTimer = window.setTimeout(() => {
+            setSnapBurst(null);
+            const { volume: vol, isMuted: muted } = playbackStateRef.current;
+            playWebThwipSfx(vol, muted);
+            setDeckPhase("ready");
+          }, 480);
+          choreographyTimersRef.current.push(mobileOpenTimer);
+          return;
+        }
+
+        // Desktop (>= 1024px): Wait until tonearm has swung onto the spinning vinyl (playing) -> web-thwip vinyl shelf off-left while turntable slides right
         const rightTimer = window.setTimeout(() => {
           setSnapBurst(null);
           const { volume: shelfVol, isMuted: shelfMuted } = playbackStateRef.current;
@@ -209,41 +234,30 @@ export default function Home() {
 
           const shelfThwipClear = window.setTimeout(() => {
             setExitWindowThwipId(null);
-          }, 760);
+          }, 980);
           choreographyTimersRef.current.push(shelfThwipClear);
 
           // After turntable slides smoothly right -> glide smoothly up to top-right
           const upTimer = window.setTimeout(() => {
             setDeckPhase("moveUp");
 
-            // Wait until turntable is completely settled at top-right -> web-thwip pull in the album window first
-            const pullWindowTimer = window.setTimeout(() => {
+            // Wait until turntable is completely settled at top-right -> fire BOTH web-thwips simultaneously for window & Spotify player
+            const pullBothTimer = window.setTimeout(() => {
               const { volume: vol, isMuted: muted } = playbackStateRef.current;
               playWebThwipSfx(vol, muted);
-              setWebThwipId(Date.now());
-              setDeckPhase("pullWindow");
+              const ts = Date.now();
+              setWebThwipId(ts);
+              setSpotifyThwipId(ts + 1);
+              setDeckPhase("ready");
 
-              const thwipClearTimer = window.setTimeout(() => {
+              const clearBothThwips = window.setTimeout(() => {
                 setWebThwipId(null);
+                setSpotifyThwipId(null);
               }, 850);
-              choreographyTimersRef.current.push(thwipClearTimer);
-
-              // After window is pulled into place -> web-thwip pull up the Spotify player next
-              const readyTimer = window.setTimeout(() => {
-                const { volume: curVol, isMuted: curMuted } = playbackStateRef.current;
-                playWebThwipSfx(curVol, curMuted);
-                setSpotifyThwipId(Date.now());
-                setDeckPhase("ready");
-
-                const spotifyThwipClear = window.setTimeout(() => {
-                  setSpotifyThwipId(null);
-                }, 850);
-                choreographyTimersRef.current.push(spotifyThwipClear);
-              }, 780);
-              choreographyTimersRef.current.push(readyTimer);
+              choreographyTimersRef.current.push(clearBothThwips);
             }, 560);
-            choreographyTimersRef.current.push(pullWindowTimer);
-          }, 500);
+            choreographyTimersRef.current.push(pullBothTimer);
+          }, 760);
           choreographyTimersRef.current.push(upTimer);
         }, 620);
         choreographyTimersRef.current.push(rightTimer);
@@ -265,7 +279,8 @@ export default function Home() {
       const { volume: vol, isMuted: muted } = playbackStateRef.current;
       playVinylSnapSfx(vol, muted);
 
-      const discEl = turntableBoxRef.current?.querySelector("[data-turntable-disc]");
+      const activeTurntableBox = getVisibleTurntableBox();
+      const discEl = activeTurntableBox?.querySelector("[data-turntable-disc]");
       const rect = discEl?.getBoundingClientRect();
 
       if (rect && rect.width > 0) {
@@ -299,7 +314,7 @@ export default function Home() {
       }
       void fallbackSize;
     },
-    [clearChoreographyTimers, runDeckOpenSequence]
+    [clearChoreographyTimers, getVisibleTurntableBox, runDeckOpenSequence]
   );
 
   const handleSelectRecord = useCallback(
@@ -353,24 +368,43 @@ export default function Home() {
       return;
     }
 
+    // On phones & portrait tablets (< 1024px), return cleanly to the horizontal vinyl stack & bottom turntable
+    if (window.innerWidth < 1024) {
+      const { volume: vol, isMuted: muted } = playbackStateRef.current;
+      playWebThwipSfx(vol, muted);
+      setExitWindowThwipId(null);
+      setExitSpotifyThwipId(null);
+      setDeckPhase("idle");
+      setActiveId(null);
+      setSelectedTrackIdx(0);
+      setCurrentTime(0);
+      setDuration(0);
+      setIsPlaying(true);
+      return;
+    }
+
     const hadSpotify = deckPhase === "ready";
     const { volume: vol, isMuted: muted } = playbackStateRef.current;
+    const ts = Date.now();
 
-    // 1. Web THWIP from left pulls the album window off to the left
+    // 1. Fire BOTH exit web THWIPs simultaneously: pull album window left & pull Spotify player down
     playWebThwipSfx(vol, muted);
-    setExitWindowThwipId(Date.now());
-    setDeckPhase("exitWindow");
+    setExitWindowThwipId(ts);
+    if (hadSpotify) {
+      setExitSpotifyThwipId(ts + 1);
+    }
+    setDeckPhase("exitSpotify");
 
-    const clearExitWindowWeb = window.setTimeout(() => {
+    const clearExitWebs = window.setTimeout(() => {
       setExitWindowThwipId(null);
+      setExitSpotifyThwipId(null);
     }, 820);
-    choreographyTimersRef.current.push(clearExitWindowWeb);
+    choreographyTimersRef.current.push(clearExitWebs);
 
-    const startTurntableDownAndLeft = () => {
-      // 3. Glide turntable smoothly DOWN
+    // 2. Once both panels are pulled away -> glide turntable smoothly DOWN, then LEFT & revert to BG music
+    const downTimer = window.setTimeout(() => {
       setDeckPhase("exitDown");
 
-      // 4. Once down -> glide turntable smoothly LEFT, restore VinylShelf & revert to BG music
       const leftTimer = window.setTimeout(() => {
         setDeckPhase("idle");
         setActiveId(null);
@@ -380,29 +414,8 @@ export default function Home() {
         setIsPlaying(true);
       }, 540);
       choreographyTimersRef.current.push(leftTimer);
-    };
-
-    if (hadSpotify) {
-      // 2. After window is pulled left -> web THWIP from bottom pulls the Spotify player down
-      const spotifyExitTimer = window.setTimeout(() => {
-        const { volume: curVol, isMuted: curMuted } = playbackStateRef.current;
-        playWebThwipSfx(curVol, curMuted);
-        setExitSpotifyThwipId(Date.now());
-        setDeckPhase("exitSpotify");
-
-        const clearExitSpotifyWeb = window.setTimeout(() => {
-          setExitSpotifyThwipId(null);
-        }, 820);
-        choreographyTimersRef.current.push(clearExitSpotifyWeb);
-
-        const downTimer = window.setTimeout(startTurntableDownAndLeft, 480);
-        choreographyTimersRef.current.push(downTimer);
-      }, 480);
-      choreographyTimersRef.current.push(spotifyExitTimer);
-    } else {
-      const downTimer = window.setTimeout(startTurntableDownAndLeft, 480);
-      choreographyTimersRef.current.push(downTimer);
-    }
+    }, 480);
+    choreographyTimersRef.current.push(downTimer);
   }, [clearChoreographyTimers, deckPhase]);
 
   const handleTogglePlay = useCallback(() => {
@@ -467,24 +480,27 @@ export default function Home() {
   }, [activeId, selectedTrackIdx, deckPhase, runDeckOpenSequence]);
 
   // Hit-test pointer position against turntable drop zone (with generous padding)
-  const checkOverDeck = useCallback((x: number, y: number) => {
-    const rect = turntableBoxRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0) return false;
-    const pad = 28;
-    return (
-      x >= rect.left - pad &&
-      x <= rect.right + pad &&
-      y >= rect.top - pad &&
-      y <= rect.bottom + pad
-    );
-  }, []);
+  const checkOverDeck = useCallback(
+    (x: number, y: number) => {
+      const rect = getVisibleTurntableBox()?.getBoundingClientRect();
+      if (!rect || rect.width === 0) return false;
+      const pad = 28;
+      return (
+        x >= rect.left - pad &&
+        x <= rect.right + pad &&
+        y >= rect.top - pad &&
+        y <= rect.bottom + pad
+      );
+    },
+    [getVisibleTurntableBox]
+  );
 
   const handlePointerStart = useCallback(
     (record: VinylRecord, e: React.PointerEvent<HTMLButtonElement>) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
       didDragRef.current = false;
-      const discEl = turntableBoxRef.current?.querySelector("[data-turntable-disc]");
-      const discSize = discEl ? Math.round(discEl.getBoundingClientRect().width) : 340;
+      const discEl = getVisibleTurntableBox()?.querySelector("[data-turntable-disc]");
+      const discSize = discEl ? Math.round(discEl.getBoundingClientRect().width) : 220;
       pendingDragRef.current = {
         record,
         startX: e.clientX,
@@ -493,7 +509,7 @@ export default function Home() {
         active: false,
       };
     },
-    []
+    [getVisibleTurntableBox]
   );
 
   useEffect(() => {
@@ -613,15 +629,15 @@ export default function Home() {
         onReset={handleEject}
       />
 
-      {/* Main stage: Shelf/Showcase on left, Turntable + Now Playing bar on right */}
+      {/* Main stage: Vertical stack on phones/tablets (horizontal vinyl stack -> bottom turntable); 2-column split on desktop (lg+) */}
       <section
-        className={`relative flex-1 min-h-0 w-full px-6 sm:px-10 lg:px-20 xl:px-28 flex items-center overflow-visible ${
-          isTurntableUp ? "pt-4 pb-20 lg:pb-24" : "pt-1 pb-0"
+        className={`relative flex-1 min-h-0 w-full px-4 sm:px-8 lg:px-20 xl:px-28 flex flex-col lg:flex-row lg:items-center overflow-visible ${
+          isTurntableUp ? "pt-2 pb-2 lg:pt-4 lg:pb-24" : "pt-1 pb-2 lg:pb-0"
         }`}
       >
-        {/* LEFT STAGE: Never resizes while VinylShelf is exiting so headline, body, and sleeves glide smoothly with zero distortion */}
+        {/* LEFT / TOP STAGE: Never resizes while VinylShelf is exiting on desktop */}
         <div
-          className={`relative z-20 min-w-0 h-full max-h-full flex items-stretch justify-start overflow-visible ${
+          className={`relative z-20 min-w-0 min-h-0 flex-1 lg:flex-none lg:h-full max-h-full flex items-stretch justify-start overflow-visible ${
             isTurntableUp
               ? "w-full lg:w-[calc(100%-min(48vw,780px,68dvh*4/3)*0.66-56px)] xl:w-[calc(100%-min(48vw,780px,68dvh*4/3)*0.66-72px)]"
               : "w-full lg:w-[50%] xl:w-[49%]"
@@ -634,6 +650,7 @@ export default function Home() {
                 record={activeRecord}
                 selectedTrackIdx={selectedTrackIdx}
                 onSelectTrack={setSelectedTrackIdx}
+                onOpenCover={() => setIsCoverModalOpen(true)}
                 onClose={handleEject}
                 onPrev={() => handleStepRecord(-1)}
                 onNext={() => handleStepRecord(1)}
@@ -653,7 +670,7 @@ export default function Home() {
             )}
           </AnimatePresence>
 
-          {/* Horizontal Spider-Man fan web shooting left from the turntable to pull the album window in */}
+          {/* Horizontal Spider-Man fan web: stem flush on turntable's left edge -> fan tips grip album window's right edge */}
           <AnimatePresence>
             {webThwipId !== null && (
               <motion.div
@@ -661,13 +678,13 @@ export default function Home() {
                 initial={{ opacity: 1 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, transition: { duration: 0.2, ease: "easeOut" } }}
-                className="pointer-events-none hidden lg:flex items-center justify-end absolute top-0 bottom-0 -right-[76px] w-[280px] z-30 overflow-visible select-none"
+                className="pointer-events-none hidden lg:flex items-center justify-end absolute top-0 bottom-0 -right-[56px] xl:-right-[72px] w-[108px] xl:w-[130px] z-30 overflow-visible select-none"
               >
-                <SpiderWebFan direction="left" className="w-[240px] h-[260px]" />
+                <SpiderWebFan direction="left" className="w-full h-[220px]" />
 
-                {/* Compact Spider-Verse "THWIP!" burst right off the turntable edge */}
+                {/* Compact Spider-Verse "THWIP!" burst right at the window's right edge */}
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.35, rotate: 14, x: 14 }}
+                  initial={{ opacity: 0, scale: 0.35, rotate: 14, x: 10 }}
                   animate={{
                     opacity: [0, 1, 1, 0],
                     scale: [0.35, 1.12, 1, 0.85],
@@ -675,8 +692,8 @@ export default function Home() {
                     x: 0,
                   }}
                   transition={{ duration: 0.66, times: [0, 0.22, 0.68, 1], ease: [0.22, 1, 0.36, 1] }}
-                  style={{ right: "6px", top: "48%" }}
-                  className="absolute -translate-y-1/2"
+                  style={{ left: "-6px", top: "48%" }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2"
                 >
                   <span
                     aria-hidden="true"
@@ -698,7 +715,7 @@ export default function Home() {
             )}
           </AnimatePresence>
 
-          {/* Reverse exit web THWIP! shooting from the left viewport edge to yank the album window off-left */}
+          {/* Left-edge web THWIP!: stem flush on viewport left edge -> fan tips grip left edge of vinyl records / album window */}
           <AnimatePresence>
             {exitWindowThwipId !== null && (
               <motion.div
@@ -706,21 +723,34 @@ export default function Home() {
                 initial={{ opacity: 1 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, transition: { duration: 0.2, ease: "easeOut" } }}
-                className="pointer-events-none hidden lg:flex items-center justify-start absolute top-0 bottom-0 -left-20 xl:-left-28 w-[260px] z-30 overflow-visible select-none"
+                className={`pointer-events-none hidden lg:flex justify-start absolute -left-20 xl:-left-28 w-[124px] xl:w-[160px] z-30 overflow-visible select-none ${
+                  deckPhase === "slideRight"
+                    ? "bottom-[8%] h-[260px] items-center"
+                    : "top-0 bottom-0 items-center"
+                }`}
               >
-                <SpiderWebFan direction="right" className="w-[240px] h-[260px]" />
+                <SpiderWebFan
+                  direction="right"
+                  duration={deckPhase === "slideRight" ? 0.96 : 0.72}
+                  className="w-full h-[240px]"
+                />
 
+                {/* Compact Spider-Verse "THWIP!" burst right at the left edge of the vinyl records / window */}
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.35, rotate: -14, x: -14 }}
+                  initial={{ opacity: 0, scale: 0.35, rotate: -14, x: -10 }}
                   animate={{
                     opacity: [0, 1, 1, 0],
                     scale: [0.35, 1.12, 1, 0.85],
                     rotate: -6,
                     x: 0,
                   }}
-                  transition={{ duration: 0.66, times: [0, 0.22, 0.68, 1], ease: [0.22, 1, 0.36, 1] }}
-                  style={{ left: "16px", top: "48%" }}
-                  className="absolute -translate-y-1/2"
+                  transition={{
+                    duration: deckPhase === "slideRight" ? 0.86 : 0.66,
+                    times: [0, 0.22, 0.68, 1],
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  style={{ right: "-4px", top: "48%" }}
+                  className="absolute translate-x-1/2 -translate-y-1/2"
                 >
                   <span
                     aria-hidden="true"
@@ -793,7 +823,7 @@ export default function Home() {
           </motion.div>
         </div>
 
-        {/* Vertical Spider-Man fan web shooting down from the turntable to pull up the Spotify player */}
+        {/* Vertical Spider-Man fan web: stem flush on turntable's bottom edge -> fan tips grip Spotify player's top edge */}
         <AnimatePresence>
           {spotifyThwipId !== null && (
             <motion.div
@@ -802,15 +832,15 @@ export default function Home() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0, transition: { duration: 0.2, ease: "easeOut" } }}
               style={{
-                top: "calc(16px + min(48vw, 780px, 68dvh * 4 / 3) * 0.75 - 4px)",
+                top: "calc(16px + min(48vw, 780px, 68dvh * 4 / 3) * 0.75 - 2px)",
               }}
-              className="pointer-events-none hidden lg:flex justify-center items-start fixed lg:absolute right-5 xl:right-7 bottom-20 lg:bottom-24 z-30 w-[calc(min(48vw,780px,68dvh*4/3)*0.66+60px)] xl:w-[calc(min(48vw,780px,68dvh*4/3)*0.66+84px)] overflow-visible select-none"
+              className="pointer-events-none hidden lg:flex justify-center items-start fixed lg:absolute right-5 xl:right-7 bottom-[150px] lg:bottom-[170px] z-30 w-[calc(min(48vw,780px,68dvh*4/3)*0.66+60px)] xl:w-[calc(min(48vw,780px,68dvh*4/3)*0.66+84px)] overflow-visible select-none"
             >
-              <SpiderWebFan direction="down" className="w-[230px] h-full min-h-[210px]" />
+              <SpiderWebFan direction="down" className="w-[210px] h-full min-h-[90px]" />
 
-              {/* Compact Spider-Verse "THWIP!" burst right beneath the turntable */}
+              {/* Compact Spider-Verse "THWIP!" burst right at the top edge of the Spotify player */}
               <motion.div
-                initial={{ opacity: 0, scale: 0.35, rotate: 12, y: -12 }}
+                initial={{ opacity: 0, scale: 0.35, rotate: 12, y: -10 }}
                 animate={{
                   opacity: [0, 1, 1, 0],
                   scale: [0.35, 1.12, 1, 0.85],
@@ -818,8 +848,8 @@ export default function Home() {
                   y: 0,
                 }}
                 transition={{ duration: 0.66, times: [0, 0.22, 0.68, 1], ease: [0.22, 1, 0.36, 1] }}
-                style={{ left: "50%", top: "14%" }}
-                className="absolute -translate-x-1/2 -translate-y-1/2"
+                style={{ left: "50%", bottom: "-4px" }}
+                className="absolute -translate-x-1/2 translate-y-1/2"
               >
                 <span
                   aria-hidden="true"
@@ -841,7 +871,7 @@ export default function Home() {
           )}
         </AnimatePresence>
 
-        {/* Reverse exit web THWIP! shooting up from the bottom edge to yank the Spotify player down */}
+        {/* Reverse exit web THWIP!: stem flush on viewport bottom -> fan tips grip Spotify player's bottom edge */}
         <AnimatePresence>
           {exitSpotifyThwipId !== null && (
             <motion.div
@@ -849,12 +879,13 @@ export default function Home() {
               initial={{ opacity: 1 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0, transition: { duration: 0.2, ease: "easeOut" } }}
-              className="pointer-events-none hidden lg:flex justify-center items-end fixed lg:absolute right-5 xl:right-7 bottom-0 h-[230px] z-30 w-[calc(min(48vw,780px,68dvh*4/3)*0.66+60px)] xl:w-[calc(min(48vw,780px,68dvh*4/3)*0.66+84px)] overflow-visible select-none"
+              className="pointer-events-none hidden lg:flex justify-center items-end fixed lg:absolute right-5 xl:right-7 bottom-0 h-[108px] lg:h-[124px] z-30 w-[calc(min(48vw,780px,68dvh*4/3)*0.66+60px)] xl:w-[calc(min(48vw,780px,68dvh*4/3)*0.66+84px)] overflow-visible select-none"
             >
-              <SpiderWebFan direction="up" className="w-[230px] h-[220px]" />
+              <SpiderWebFan direction="up" className="w-[210px] h-full" />
 
+              {/* Compact Spider-Verse "THWIP!" burst right at the bottom edge of the Spotify player */}
               <motion.div
-                initial={{ opacity: 0, scale: 0.35, rotate: -12, y: 12 }}
+                initial={{ opacity: 0, scale: 0.35, rotate: -12, y: 10 }}
                 animate={{
                   opacity: [0, 1, 1, 0],
                   scale: [0.35, 1.12, 1, 0.85],
@@ -862,8 +893,8 @@ export default function Home() {
                   y: 0,
                 }}
                 transition={{ duration: 0.66, times: [0, 0.22, 0.68, 1], ease: [0.22, 1, 0.36, 1] }}
-                style={{ left: "50%", bottom: "18px" }}
-                className="absolute -translate-x-1/2"
+                style={{ left: "50%", top: "-2px" }}
+                className="absolute -translate-x-1/2 -translate-y-1/2"
               >
                 <span
                   aria-hidden="true"
@@ -922,7 +953,101 @@ export default function Home() {
           )}
         </AnimatePresence>
 
-        {/* Lower-right footer anchored below the turntable */}
+        {/* MOBILE & PORTRAIT TABLET (< lg) BOTTOM-MOST STAGE: Turntable on Home, Docked Spotify Player when Window is Open */}
+        <div className="flex lg:hidden shrink-0 w-full flex-col items-center justify-end z-20 pt-1">
+          {isShowcaseOpen && activeRecord ? (
+            <motion.div
+              key="mobile-now-playing"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full pt-1.5"
+            >
+              <NowPlayingBar
+                record={activeRecord}
+                isPlaying={isPlaying}
+                currentTime={currentTime}
+                duration={duration}
+                volume={volume}
+                isMuted={isMuted}
+                onTogglePlay={handleTogglePlay}
+                onSeek={handleSeek}
+                onVolumeChange={setVolume}
+                onToggleMute={handleToggleMute}
+                onOpenCover={() => setIsCoverModalOpen(true)}
+              />
+            </motion.div>
+          ) : (
+            <div className="w-full flex flex-col items-center gap-2">
+              {/* Compact instruction line directly above bottom turntable */}
+              <div className="flex items-center justify-center gap-1.5 text-[var(--ink)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent shrink-0" />
+                <p className="font-sans font-semibold text-[11.5px] sm:text-[13px] tracking-tight text-center">
+                  drag a vinyl onto the turntable
+                  <span className="font-normal text-[var(--muted)]"> — or tap a sleeve</span>
+                </p>
+              </div>
+
+              {/* Bottom-most full interactive Turntable */}
+              <div
+                ref={mobileTurntableBoxRef}
+                className="w-[min(88vw,430px,calc(33dvh*4/3))] flex items-center justify-center"
+              >
+                <Turntable
+                  activeRecord={activeRecord}
+                  isPlaying={effectiveIsPlaying}
+                  isHandlingDisc={isHandlingDisc}
+                  volume={volume}
+                  isMuted={isMuted}
+                  isDropTarget={Boolean(dragState?.isOverDeck)}
+                  onTogglePlay={handleTogglePlay}
+                  onRandomWork={handleRandomWorkItem}
+                  onVolumeChange={setVolume}
+                  onEject={handleEject}
+                />
+              </div>
+
+              {/* Compact Mobile/Tablet Footer */}
+              <footer className="w-full flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 pt-0.5 text-[11px] sm:text-[12.5px] text-[var(--muted)]">
+                <span className="font-mono tracking-tight">© 2026</span>
+                <span aria-hidden="true" className="opacity-35">·</span>
+                <a
+                  href="mailto:lovelsiron.designs@gmail.com"
+                  className="font-sans font-medium text-[var(--ink)]/85 hover:text-accent transition-colors"
+                >
+                  lovelsiron.designs@gmail.com
+                </a>
+                <span aria-hidden="true" className="opacity-35">·</span>
+                <div className="inline-flex items-center gap-2.5">
+                  <a
+                    href="https://www.linkedin.com/in/lovellsiron/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="LinkedIn"
+                    className="text-[var(--ink)]/80 hover:text-accent transition-colors"
+                  >
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5" aria-hidden="true">
+                      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+                    </svg>
+                  </a>
+                  <a
+                    href="https://www.behance.net/lovel_designs"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Behance"
+                    className="text-[var(--ink)]/80 hover:text-accent transition-colors"
+                  >
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4" aria-hidden="true">
+                      <path d="M22 7h-7v-2h7v2zm1.726 10c-.442 1.297-2.029 3-5.101 3-3.074 0-5.564-1.729-5.564-5.675 0-3.91 2.325-5.92 5.466-5.92 3.082 0 4.964 1.782 5.375 4.426.078.506.109 1.188.095 2.14H15.97c.13 3.211 3.483 3.312 4.588 2.029h3.168zm-7.686-4h4.965c-.105-1.547-1.136-2.219-2.477-2.219-1.466 0-2.277.768-2.488 2.219zm-9.574 6.988H0V5.021h6.953c5.476.081 5.58 5.444 2.72 6.906 3.461 1.26 3.577 8.061-3.207 8.061zM3 11h3.584c2.508 0 2.906-3-.312-3H3v3zm3.391 3H3v3.016h3.341c3.055 0 2.868-3.016.05-3.016z" />
+                    </svg>
+                  </a>
+                </div>
+              </footer>
+            </div>
+          )}
+        </div>
+
+        {/* Lower-right footer anchored below the turntable on desktop */}
         <footer className="hidden lg:flex fixed lg:absolute right-6 sm:right-10 lg:right-20 xl:right-28 bottom-5 sm:bottom-6 z-30 items-center justify-end gap-3.5 sm:gap-5 text-[16px] text-[var(--muted)]">
           <span className="font-mono tracking-tight">
             © 2026 All Rights Reserved
@@ -1099,55 +1224,12 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      {/* Enlarged album cover lightbox modal */}
-      <AnimatePresence>
-        {isCoverModalOpen && activeRecord && (
-          <motion.div
-            key="cover-lightbox"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setIsCoverModalOpen(false)}
-            className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-6 cursor-zoom-out"
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.92, opacity: 0 }}
-              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-[min(86vw,540px)] cursor-default"
-            >
-              <button
-                type="button"
-                onClick={() => setIsCoverModalOpen(false)}
-                aria-label="Close album cover preview"
-                className="absolute -top-11 right-0 h-9 w-9 rounded-full bg-white/15 hover:bg-[#E4062F] text-white flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <X size={18} strokeWidth={2.4} />
-              </button>
-              <div className="w-full aspect-square overflow-hidden rounded-[12px] border border-white/15 bg-[#161616] shadow-2xl">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={activeRecord.cover}
-                  alt={activeRecord.title}
-                  className="w-full h-full object-cover"
-                  draggable={false}
-                />
-              </div>
-              <div className="mt-3 flex items-baseline justify-between gap-4 text-white">
-                <span className="font-display font-bold text-base sm:text-lg uppercase tracking-wide truncate">
-                  {activeRecord.title}
-                </span>
-                <span className="font-sans text-sm text-white/65 shrink-0">
-                  lovel
-                </span>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Interactive 3D enlarged album cover modal (no title/artist footer) */}
+      <Cover3DModal
+        record={activeRecord}
+        isOpen={isCoverModalOpen}
+        onClose={() => setIsCoverModalOpen(false)}
+      />
     </main>
   );
 }

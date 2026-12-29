@@ -33,12 +33,12 @@ export default function MinimalHeader({
 
   return (
     <header className="relative z-40 shrink-0 w-full">
-      <div className="w-full px-6 sm:px-10 lg:px-20 xl:px-28 h-[72px] sm:h-[80px] flex items-center justify-between gap-4">
+      <div className="w-full px-4 sm:px-8 lg:px-20 xl:px-28 h-[58px] sm:h-[72px] lg:h-[80px] flex items-center justify-between gap-3 sm:gap-4">
         {/* Left: Lovel logo + role */}
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex flex-col items-start gap-1 hover:opacity-80 transition-opacity cursor-pointer focus:outline-none text-left"
+          className="inline-flex flex-col items-start gap-0.5 sm:gap-1 hover:opacity-80 transition-opacity cursor-pointer focus:outline-none text-left"
           aria-label="Lovel — return to cover shelf"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -47,17 +47,17 @@ export default function MinimalHeader({
             alt="lovel"
             width={84}
             height={26}
-            className="h-[24px] sm:h-[28px] w-auto select-none"
+            className="h-[20px] sm:h-[25px] lg:h-[28px] w-auto select-none"
             draggable={false}
           />
-          <span className="font-sans font-semibold text-xs sm:text-[13px] leading-none tracking-tight text-[var(--ink)]">
+          <span className="font-sans font-semibold text-[11px] sm:text-xs lg:text-[13px] leading-none tracking-tight text-[var(--ink)]">
             developer &amp; designer
           </span>
         </button>
 
         {/* Right: Subtle status + Master Mute Note + Signature F-stop Theme Switch */}
-        <div className="flex items-center gap-2.5 sm:gap-3.5">
-          <div className="hidden sm:flex items-center gap-2">
+        <div className="flex items-center gap-2 sm:gap-3.5">
+          <div className="hidden md:flex items-center gap-2">
             <span
               className={`h-2 w-2 rounded-full border border-[var(--ink)] ${
                 isPlaying
@@ -82,7 +82,7 @@ export default function MinimalHeader({
             title={isMuted ? "Unmute music" : "Mute all music"}
             aria-label={isMuted ? "Unmute music" : "Mute all music"}
             aria-pressed={isMuted}
-            className={`shrink-0 h-[30px] w-[30px] rounded-full border-2 border-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors group ${
+            className={`shrink-0 h-[28px] w-[28px] sm:h-[30px] sm:w-[30px] rounded-full border-2 border-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors group ${
               isMuted
                 ? "bg-accent text-white"
                 : "bg-[var(--panel-alt)] text-[var(--ink)]"
@@ -106,10 +106,10 @@ export default function MinimalHeader({
           <button
             type="button"
             onClick={() => setTheme(isDark ? "light" : "dark")}
-            className="shrink-0 px-3 py-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--panel-alt)] text-[var(--ink)] flex items-center gap-2 cursor-pointer transition-colors group"
+            className="shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--panel-alt)] text-[var(--ink)] flex items-center gap-1.5 sm:gap-2 cursor-pointer transition-colors group"
             aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
           >
-            <span className="font-mono text-[10px] font-bold tracking-wider">
+            <span className="font-mono text-[9.5px] sm:text-[10px] font-bold tracking-wider">
               {isDark ? "F.24" : "F.1.4"}
             </span>
             <span
@@ -118,9 +118,9 @@ export default function MinimalHeader({
               }`}
             >
               <Aperture
-                size={14}
+                size={13}
                 strokeWidth={2.2}
-                className="group-hover:text-accent transition-colors"
+                className="group-hover:text-accent transition-colors sm:w-[14px] sm:h-[14px]"
               />
             </span>
           </button>

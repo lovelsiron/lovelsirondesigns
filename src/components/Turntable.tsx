@@ -32,7 +32,7 @@ function ComicTooltip({
       className={`pointer-events-none absolute z-40 select-none ${className}`}
     >
       <div
-        className="relative px-3.5 py-2 border-[2.5px] border-[#111111] shadow-[4px_4px_0_#111111] font-sans font-extrabold italic uppercase text-xs xl:text-[13px] leading-none tracking-[0.04em] text-[#111111] whitespace-nowrap"
+        className="relative px-2 py-1 sm:px-3.5 sm:py-2 border-2 sm:border-[2.5px] border-[#111111] shadow-[2.5px_2.5px_0_#111111] sm:shadow-[4px_4px_0_#111111] font-sans font-extrabold italic uppercase text-[9.5px] sm:text-xs xl:text-[13px] leading-none tracking-[0.04em] text-[#111111] whitespace-nowrap"
         style={{
           backgroundColor: "#FDE018",
           backgroundImage:
@@ -44,10 +44,10 @@ function ComicTooltip({
         {/* Comic speech pointer notch */}
         <span
           aria-hidden="true"
-          className={`absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-[#FDE018] rotate-45 ${
+          className={`absolute top-1/2 -translate-y-1/2 w-2 h-2 sm:w-2.5 sm:h-2.5 bg-[#FDE018] rotate-45 ${
             pointer === "left"
-              ? "-left-[6px] border-l-[2.5px] border-b-[2.5px] border-[#111111]"
-              : "-right-[6px] border-r-[2.5px] border-t-[2.5px] border-[#111111]"
+              ? "-left-[5px] sm:-left-[6px] border-l-2 sm:border-l-[2.5px] border-b-2 sm:border-b-[2.5px] border-[#111111]"
+              : "-right-[5px] sm:-right-[6px] border-r-2 sm:border-r-[2.5px] border-t-2 sm:border-t-[2.5px] border-[#111111]"
           }`}
         />
       </div>
@@ -237,7 +237,7 @@ export default function Turntable({
 
   return (
     <div
-      className={`relative w-full h-auto max-h-full max-w-[920px] aspect-[4/3] rounded-[20px] border overflow-hidden select-none transition-all duration-300 ${
+      className={`relative w-full h-auto max-h-full max-w-[920px] aspect-[4/3] rounded-[14px] sm:rounded-[20px] border overflow-hidden select-none transition-all duration-300 ${
         isDropTarget
           ? "border-[#E4062F] border-2 shadow-[0_0_0_4px_rgba(228,6,47,0.22),0_28px_64px_-22px_rgba(228,6,47,0.45)] scale-[1.015]"
           : "border-[var(--ink)]/15 shadow-[0_24px_56px_-22px_rgba(0,0,0,0.45)]"
@@ -628,7 +628,7 @@ export default function Turntable({
 
         {/* Live volume readout above mixer */}
         <span
-          className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[9px] font-bold tracking-wider whitespace-nowrap"
+          className="pointer-events-none absolute -top-4 sm:-top-5 left-1/2 -translate-x-1/2 font-mono text-[7.5px] sm:text-[9px] font-bold tracking-wider whitespace-nowrap"
           style={{ color: "var(--deck-text)" }}
         >
           {isMuted || volumePercent === 0 ? "MUTE" : `${volumePercent}%`}

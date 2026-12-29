@@ -113,48 +113,86 @@ export default function NowPlayingBar({
         borderColor: palette.border,
         color: palette.ink,
       }}
-      className="w-full rounded-[16px] border px-5 xl:px-6 py-3 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)] flex items-center select-none transition-colors duration-300"
+      className="w-full rounded-[14px] sm:rounded-[16px] border px-3.5 sm:px-5 xl:px-6 py-2.5 sm:py-3 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)] flex items-center select-none transition-colors duration-300"
     >
-      <div className="w-full flex items-center justify-between gap-4 xl:gap-6">
-        {/* LEFT: Clickable Album Cover + Title + Artist ("lovel") */}
-        <div className="flex items-center gap-3.5 xl:gap-4 min-w-0 w-[34%] shrink-0">
-          <button
-            type="button"
-            onClick={onOpenCover}
-            title="Click to view album cover"
-            aria-label={`View ${record.title} album cover`}
-            style={{ borderColor: palette.border }}
-            className="group relative h-12 w-12 xl:h-14 xl:w-14 shrink-0 rounded-[8px] overflow-hidden border hover:border-[#E4062F] transition-all cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4062F]"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={record.cover}
-              alt={record.title}
-              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-              draggable={false}
-            />
-          </button>
+      <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 xl:gap-6">
+        {/* TOP ROW (mobile) / LEFT (sm+): Clickable Album Cover + Title + Artist + mobile quick controls */}
+        <div className="flex items-center justify-between gap-3 sm:w-[34%] sm:shrink-0 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3.5 xl:gap-4 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={onOpenCover}
+              title="Click to view album cover"
+              aria-label={`View ${record.title} album cover`}
+              style={{ borderColor: palette.border }}
+              className="group relative h-10 w-10 sm:h-12 sm:w-12 xl:h-14 xl:w-14 shrink-0 rounded-[8px] overflow-hidden border hover:border-[#E4062F] transition-all cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4062F]"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={record.cover}
+                alt={record.title}
+                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                draggable={false}
+              />
+            </button>
 
-          <div className="min-w-0">
-            <p
-              title={record.title}
-              style={{ color: palette.ink }}
-              className="font-sans font-bold text-[14px] xl:text-[16px] leading-snug truncate"
+            <div className="min-w-0">
+              <p
+                title={record.title}
+                style={{ color: palette.ink }}
+                className="font-sans font-bold text-[13px] sm:text-[14px] xl:text-[16px] leading-snug truncate"
+              >
+                {record.title}
+              </p>
+              <p
+                style={{ color: palette.muted }}
+                className="mt-0.5 sm:mt-1 font-sans text-[11.5px] sm:text-[12px] xl:text-[14px] leading-tight truncate"
+              >
+                lovel
+              </p>
+            </div>
+          </div>
+
+          {/* Mobile-only compact Play/Pause + Mute controls */}
+          <div className="flex sm:hidden items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-label={isMuted || volume === 0 ? "Unmute" : "Mute"}
+              style={{ color: isMuted || volume === 0 ? "#E4062F" : palette.ink }}
+              className="p-1.5 hover:opacity-80 transition-opacity cursor-pointer focus:outline-none"
             >
-              {record.title}
-            </p>
-            <p
-              style={{ color: palette.muted }}
-              className="mt-1 font-sans text-[12px] xl:text-[14px] leading-tight truncate"
+              {isMuted || volume === 0 ? (
+                <VolumeX size={18} strokeWidth={2} />
+              ) : volume < 0.5 ? (
+                <Volume1 size={18} strokeWidth={2} />
+              ) : (
+                <Volume2 size={18} strokeWidth={2} />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onTogglePlay}
+              aria-label={isPlaying ? "Pause" : "Play"}
+              style={{
+                backgroundColor: palette.btnBg,
+                color: palette.btnInk,
+              }}
+              className="h-9 w-9 rounded-full active:scale-95 transition-transform flex items-center justify-center cursor-pointer focus:outline-none"
             >
-              lovel
-            </p>
+              {isPlaying ? (
+                <Pause size={15} fill="currentColor" strokeWidth={0} />
+              ) : (
+                <Play size={15} fill="currentColor" strokeWidth={0} className="translate-x-[1.5px]" />
+              )}
+            </button>
           </div>
         </div>
 
-        {/* MIDDLE: Previous / Play-Pause / Next + Progress Bar */}
+        {/* MIDDLE (sm+) / BOTTOM SCRUBBER (mobile): Prev/Play/Next + Progress Bar */}
         <div className="flex-1 min-w-0 flex flex-col items-center gap-1.5">
-          <div className="flex items-center justify-center gap-5 xl:gap-6">
+          <div className="hidden sm:flex items-center justify-center gap-5 xl:gap-6">
             <button
               type="button"
               onClick={() => {}}
@@ -197,10 +235,10 @@ export default function NowPlayingBar({
           </div>
 
           {/* Progress Bar with elapsed & total timestamps */}
-          <div className="w-full flex items-center gap-2.5">
+          <div className="w-full flex items-center gap-2 sm:gap-2.5">
             <span
               style={{ color: palette.muted }}
-              className="font-mono text-[11px] xl:text-[12px] tabular-nums shrink-0 w-[34px] text-right"
+              className="font-mono text-[10px] sm:text-[11px] xl:text-[12px] tabular-nums shrink-0 w-[30px] sm:w-[34px] text-right"
             >
               {formatTime(currentTime)}
             </span>
@@ -247,11 +285,11 @@ export default function NowPlayingBar({
                   onSeek(Math.max(0, currentTime - 5));
                 }
               }}
-              className="group relative flex-1 h-5 flex items-center cursor-pointer touch-none focus:outline-none"
+              className="group relative flex-1 h-4 sm:h-5 flex items-center cursor-pointer touch-none focus:outline-none"
             >
               <div
                 style={{ backgroundColor: palette.track }}
-                className="relative w-full h-[5px] rounded-full overflow-visible"
+                className="relative w-full h-[4px] sm:h-[5px] rounded-full overflow-visible"
               >
                 <div
                   className="h-full rounded-full transition-colors group-hover:!bg-[#E4062F]"
@@ -269,15 +307,15 @@ export default function NowPlayingBar({
 
             <span
               style={{ color: palette.muted }}
-              className="font-mono text-[11px] xl:text-[12px] tabular-nums shrink-0 w-[34px]"
+              className="font-mono text-[10px] sm:text-[11px] xl:text-[12px] tabular-nums shrink-0 w-[30px] sm:w-[34px]"
             >
               {formatTime(duration)}
             </span>
           </div>
         </div>
 
-        {/* RIGHT: Clickable Mute Icon + Synced Volume Bar */}
-        <div className="flex items-center justify-end gap-2.5 shrink-0 w-[23%] min-w-[100px]">
+        {/* RIGHT (sm+): Clickable Mute Icon + Synced Volume Bar */}
+        <div className="hidden sm:flex items-center justify-end gap-2.5 shrink-0 w-[23%] min-w-[96px]">
           <button
             type="button"
             onClick={onToggleMute}
