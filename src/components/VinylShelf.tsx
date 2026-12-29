@@ -264,10 +264,14 @@ export default function VinylShelf({
 
   return (
     <motion.div
-      initial={{ opacity: 0, x: -16 }}
+      initial={{ opacity: 0, x: -24 }}
       animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -24, scale: 0.98 }}
-      transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+      exit={{
+        opacity: 0,
+        x: -160,
+        transition: { duration: 0.42, delay: 0.1, ease: [0.22, 1, 0.36, 1] },
+      }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className="w-full h-full flex flex-col py-0"
     >
       {/* Top-Left Intro Block — centered vertically so space above (logo) and below (album covers) stays balanced */}

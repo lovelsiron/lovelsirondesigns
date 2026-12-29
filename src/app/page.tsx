@@ -9,6 +9,7 @@ import VinylShelf, { VinylPeekDisc } from "@/components/VinylShelf";
 import RecordSleeveView from "@/components/RecordSleeveView";
 import Turntable from "@/components/Turntable";
 import NowPlayingBar from "@/components/NowPlayingBar";
+import SpiderWebFan from "@/components/SpiderWebFan";
 import { playVinylSnapSfx, playWebThwipSfx } from "@/lib/vinylAudioSfx";
 
 interface DragState {
@@ -28,34 +29,19 @@ interface SnapState {
   discSize: number;
 }
 
-type DeckPhase = "idle" | "snapping" | "armDrop" | "slideRight" | "moveUp" | "ready";
+type DeckPhase =
+  | "idle"
+  | "snapping"
+  | "armDrop"
+  | "slideRight"
+  | "moveUp"
+  | "pullWindow"
+  | "ready"
+  | "exitWindow"
+  | "exitSpotify"
+  | "exitDown";
 
 const DEFAULT_BG_MUSIC = "/audio/bg-music.mp3";
-
-// Precomputed classic circular spider-web geometry (12 spokes + 5 scalloped rings) centered at (200, 200)
-const WEB_SPOKE_ANGLES = Array.from({ length: 12 }, (_, i) => (i * Math.PI * 2) / 12);
-const WEB_SPOKE_PATHS = WEB_SPOKE_ANGLES.map((a) => {
-  const x = (200 + Math.cos(a) * 192).toFixed(1);
-  const y = (200 + Math.sin(a) * 192).toFixed(1);
-  return `M 200 200 L ${x} ${y}`;
-});
-const WEB_RING_RADII = [38, 76, 114, 152, 188];
-const WEB_RING_PATHS = WEB_RING_RADII.map((r) => {
-  let d = "";
-  for (let i = 0; i < WEB_SPOKE_ANGLES.length; i++) {
-    const a1 = WEB_SPOKE_ANGLES[i];
-    const a2 = WEB_SPOKE_ANGLES[(i + 1) % WEB_SPOKE_ANGLES.length];
-    const mid = a1 + Math.PI / 12;
-    const x1 = (200 + Math.cos(a1) * r).toFixed(1);
-    const y1 = (200 + Math.sin(a1) * r).toFixed(1);
-    const cx = (200 + Math.cos(mid) * (r * 0.86)).toFixed(1);
-    const cy = (200 + Math.sin(mid) * (r * 0.86)).toFixed(1);
-    const x2 = (200 + Math.cos(a2) * r).toFixed(1);
-    const y2 = (200 + Math.sin(a2) * r).toFixed(1);
-    d += i === 0 ? `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}` : ` Q ${cx} ${cy} ${x2} ${y2}`;
-  }
-  return d + " Z";
-});
 
 export default function Home() {
   const [activeId, setActiveId] = useState<VinylRecord["id"] | null>(null);
@@ -72,6 +58,9 @@ export default function Home() {
   const [snapState, setSnapState] = useState<SnapState | null>(null);
   const [snapBurst, setSnapBurst] = useState<{ id: number; x: number; y: number } | null>(null);
   const [webThwipId, setWebThwipId] = useState<number | null>(null);
+  const [spotifyThwipId, setSpotifyThwipId] = useState<number | null>(null);
+  const [exitWindowThwipId, setExitWindowThwipId] = useState<number | null>(null);
+  const [exitSpotifyThwipId, setExitSpotifyThwipId] = useState<number | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const needsGestureRef = useRef(false);
@@ -92,10 +81,29 @@ export default function Home() {
     : -1;
   const activeRecord = activeIndex >= 0 ? VINYL_RECORDS[activeIndex] : null;
   const isTurntableRight =
-    deckPhase === "slideRight" || deckPhase === "moveUp" || deckPhase === "ready";
-  const isTurntableUp = deckPhase === "moveUp" || deckPhase === "ready";
-  const isShowcaseOpen = isTurntableUp && activeRecord !== null;
-  const isSpotifyVisible = deckPhase === "ready" && activeRecord !== null;
+    deckPhase === "slideRight" ||
+    deckPhase === "moveUp" ||
+    deckPhase === "pullWindow" ||
+    deckPhase === "ready" ||
+    deckPhase === "exitWindow" ||
+    deckPhase === "exitSpotify" ||
+    deckPhase === "exitDown";
+  const isTurntableUp =
+    deckPhase === "moveUp" ||
+    deckPhase === "pullWindow" ||
+    deckPhase === "ready" ||
+    deckPhase === "exitWindow" ||
+    deckPhase === "exitSpotify";
+  const isShowcaseOpen =
+    (deckPhase === "pullWindow" || deckPhase === "ready") && activeRecord !== null;
+  const isSpotifyVisible =
+    (deckPhase === "ready" || deckPhase === "exitWindow") && activeRecord !== null;
+  const isTransitionBlankLeft =
+    deckPhase === "slideRight" ||
+    deckPhase === "moveUp" ||
+    deckPhase === "exitWindow" ||
+    deckPhase === "exitSpotify" ||
+    deckPhase === "exitDown";
   const isHandlingDisc = dragState !== null || snapState !== null;
   const effectiveIsPlaying = isPlaying && !isHandlingDisc;
   const desiredAudioSrc = activeRecord?.audio ?? DEFAULT_BG_MUSIC;
@@ -191,28 +199,50 @@ export default function Home() {
         setIsPlaying(true);
         setDeckPhase("armDrop");
 
-        // Wait until tonearm has swung onto the spinning vinyl (playing) -> then slide smoothly right
+        // Wait until tonearm has swung onto the spinning vinyl (playing) -> web-thwip vinyl shelf off-left while turntable slides right
         const rightTimer = window.setTimeout(() => {
           setSnapBurst(null);
+          const { volume: shelfVol, isMuted: shelfMuted } = playbackStateRef.current;
+          playWebThwipSfx(shelfVol, shelfMuted);
+          setExitWindowThwipId(Date.now());
           setDeckPhase("slideRight");
 
-          // After turntable slides smoothly right -> fire web THWIP! & glide smoothly up aligned with window
+          const shelfThwipClear = window.setTimeout(() => {
+            setExitWindowThwipId(null);
+          }, 760);
+          choreographyTimersRef.current.push(shelfThwipClear);
+
+          // After turntable slides smoothly right -> glide smoothly up to top-right
           const upTimer = window.setTimeout(() => {
-            const { volume: vol, isMuted: muted } = playbackStateRef.current;
-            playWebThwipSfx(vol, muted);
-            setWebThwipId(Date.now());
             setDeckPhase("moveUp");
 
-            const thwipClearTimer = window.setTimeout(() => {
-              setWebThwipId(null);
-            }, 1450);
-            choreographyTimersRef.current.push(thwipClearTimer);
+            // Wait until turntable is completely settled at top-right -> web-thwip pull in the album window first
+            const pullWindowTimer = window.setTimeout(() => {
+              const { volume: vol, isMuted: muted } = playbackStateRef.current;
+              playWebThwipSfx(vol, muted);
+              setWebThwipId(Date.now());
+              setDeckPhase("pullWindow");
 
-            // After turntable glides up & circular web smoothly materializes into window -> reveal Spotify player below
-            const readyTimer = window.setTimeout(() => {
-              setDeckPhase("ready");
-            }, 1160);
-            choreographyTimersRef.current.push(readyTimer);
+              const thwipClearTimer = window.setTimeout(() => {
+                setWebThwipId(null);
+              }, 850);
+              choreographyTimersRef.current.push(thwipClearTimer);
+
+              // After window is pulled into place -> web-thwip pull up the Spotify player next
+              const readyTimer = window.setTimeout(() => {
+                const { volume: curVol, isMuted: curMuted } = playbackStateRef.current;
+                playWebThwipSfx(curVol, curMuted);
+                setSpotifyThwipId(Date.now());
+                setDeckPhase("ready");
+
+                const spotifyThwipClear = window.setTimeout(() => {
+                  setSpotifyThwipId(null);
+                }, 850);
+                choreographyTimersRef.current.push(spotifyThwipClear);
+              }, 780);
+              choreographyTimersRef.current.push(readyTimer);
+            }, 560);
+            choreographyTimersRef.current.push(pullWindowTimer);
           }, 500);
           choreographyTimersRef.current.push(upTimer);
         }, 620);
@@ -292,20 +322,88 @@ export default function Home() {
     [deckPhase, runDeckOpenSequence]
   );
 
-  // Return to homepage / default view and revert back to original bg music
+  // Return to homepage / default view with reverse web-thwip choreography:
+  // pull window left -> pull Spotify down -> glide turntable down -> glide turntable left & revert to BG music
   const handleEject = useCallback(() => {
+    if (
+      deckPhase === "exitWindow" ||
+      deckPhase === "exitSpotify" ||
+      deckPhase === "exitDown"
+    ) {
+      return;
+    }
+
     clearChoreographyTimers();
     setSnapState(null);
     setSnapBurst(null);
     setWebThwipId(null);
-    setDeckPhase("idle");
-    setActiveId(null);
-    setSelectedTrackIdx(0);
-    setCurrentTime(0);
-    setDuration(0);
+    setSpotifyThwipId(null);
     setIsCoverModalOpen(false);
-    setIsPlaying(true);
-  }, [clearChoreographyTimers]);
+
+    // If not fully opened yet, cleanly snap back to idle
+    if (deckPhase !== "ready" && deckPhase !== "pullWindow") {
+      setExitWindowThwipId(null);
+      setExitSpotifyThwipId(null);
+      setDeckPhase("idle");
+      setActiveId(null);
+      setSelectedTrackIdx(0);
+      setCurrentTime(0);
+      setDuration(0);
+      setIsPlaying(true);
+      return;
+    }
+
+    const hadSpotify = deckPhase === "ready";
+    const { volume: vol, isMuted: muted } = playbackStateRef.current;
+
+    // 1. Web THWIP from left pulls the album window off to the left
+    playWebThwipSfx(vol, muted);
+    setExitWindowThwipId(Date.now());
+    setDeckPhase("exitWindow");
+
+    const clearExitWindowWeb = window.setTimeout(() => {
+      setExitWindowThwipId(null);
+    }, 820);
+    choreographyTimersRef.current.push(clearExitWindowWeb);
+
+    const startTurntableDownAndLeft = () => {
+      // 3. Glide turntable smoothly DOWN
+      setDeckPhase("exitDown");
+
+      // 4. Once down -> glide turntable smoothly LEFT, restore VinylShelf & revert to BG music
+      const leftTimer = window.setTimeout(() => {
+        setDeckPhase("idle");
+        setActiveId(null);
+        setSelectedTrackIdx(0);
+        setCurrentTime(0);
+        setDuration(0);
+        setIsPlaying(true);
+      }, 540);
+      choreographyTimersRef.current.push(leftTimer);
+    };
+
+    if (hadSpotify) {
+      // 2. After window is pulled left -> web THWIP from bottom pulls the Spotify player down
+      const spotifyExitTimer = window.setTimeout(() => {
+        const { volume: curVol, isMuted: curMuted } = playbackStateRef.current;
+        playWebThwipSfx(curVol, curMuted);
+        setExitSpotifyThwipId(Date.now());
+        setDeckPhase("exitSpotify");
+
+        const clearExitSpotifyWeb = window.setTimeout(() => {
+          setExitSpotifyThwipId(null);
+        }, 820);
+        choreographyTimersRef.current.push(clearExitSpotifyWeb);
+
+        const downTimer = window.setTimeout(startTurntableDownAndLeft, 480);
+        choreographyTimersRef.current.push(downTimer);
+      }, 480);
+      choreographyTimersRef.current.push(spotifyExitTimer);
+    } else {
+      const downTimer = window.setTimeout(startTurntableDownAndLeft, 480);
+      choreographyTimersRef.current.push(downTimer);
+    }
+  }, [clearChoreographyTimers, deckPhase]);
 
   const handleTogglePlay = useCallback(() => {
     setIsPlaying((prev) => !prev);
@@ -518,15 +616,13 @@ export default function Home() {
       {/* Main stage: Shelf/Showcase on left, Turntable + Now Playing bar on right */}
       <section
         className={`relative flex-1 min-h-0 w-full px-6 sm:px-10 lg:px-20 xl:px-28 flex items-center overflow-visible ${
-          isShowcaseOpen ? "pt-4 pb-20 lg:pb-24" : "pt-1 pb-0"
+          isTurntableUp ? "pt-4 pb-20 lg:pb-24" : "pt-1 pb-0"
         }`}
       >
-        {/* LEFT STAGE: Expands smoothly when a record is playing, flush with header logo & generous gap before turntable */}
-        <motion.div
-          layout
-          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+        {/* LEFT STAGE: Never resizes while VinylShelf is exiting so headline, body, and sleeves glide smoothly with zero distortion */}
+        <div
           className={`relative z-20 min-w-0 h-full max-h-full flex items-stretch justify-start overflow-visible ${
-            isShowcaseOpen
+            isTurntableUp
               ? "w-full lg:w-[calc(100%-min(48vw,780px,68dvh*4/3)*0.66-56px)] xl:w-[calc(100%-min(48vw,780px,68dvh*4/3)*0.66-72px)]"
               : "w-full lg:w-[50%] xl:w-[49%]"
           }`}
@@ -542,7 +638,7 @@ export default function Home() {
                 onPrev={() => handleStepRecord(-1)}
                 onNext={() => handleStepRecord(1)}
               />
-            ) : deckPhase === "slideRight" ? (
+            ) : isTransitionBlankLeft ? (
               <div key="transition-gap" className="w-full h-full" />
             ) : (
               <VinylShelf
@@ -557,168 +653,37 @@ export default function Home() {
             )}
           </AnimatePresence>
 
-          {/* Spider-Verse circular web shot from the left that weaves outward & smoothly materializes into the opened window */}
+          {/* Horizontal Spider-Man fan web shooting left from the turntable to pull the album window in */}
           <AnimatePresence>
             {webThwipId !== null && (
               <motion.div
                 key={webThwipId}
                 initial={{ opacity: 1 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0, transition: { duration: 0.28, ease: "easeOut" } }}
-                className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center overflow-visible select-none"
+                exit={{ opacity: 0, transition: { duration: 0.2, ease: "easeOut" } }}
+                className="pointer-events-none hidden lg:flex items-center justify-end absolute top-0 bottom-0 -right-[76px] w-[280px] z-30 overflow-visible select-none"
               >
-                {/* Incoming taut silk strand shooting smoothly in from the left edge straight to center */}
-                <svg
-                  viewBox="0 0 500 200"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-1/2 top-1/2 -translate-y-1/2 w-[calc(50%+160px)] h-[140px] overflow-visible"
-                >
-                  <motion.path
-                    d="M 0 115 Q 240 85 500 100"
-                    fill="none"
-                    stroke="#111111"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                    initial={{ pathLength: 0, opacity: 0.95 }}
-                    animate={{ pathLength: 1, opacity: [0.95, 0.95, 0] }}
-                    transition={{
-                      pathLength: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
-                      opacity: { duration: 0.78, times: [0, 0.55, 1], ease: "easeOut" },
-                    }}
-                  />
-                  <motion.path
-                    d="M 0 115 Q 240 85 500 100"
-                    fill="none"
-                    stroke="#ffffff"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    initial={{ pathLength: 0, opacity: 1 }}
-                    animate={{ pathLength: 1, opacity: [1, 1, 0] }}
-                    transition={{
-                      pathLength: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
-                      opacity: { duration: 0.78, times: [0, 0.55, 1], ease: "easeOut" },
-                    }}
-                  />
-                </svg>
+                <SpiderWebFan direction="left" className="w-[240px] h-[260px]" />
 
-                {/* Full circular spider-web weaving outward in sync as the window morphs out of it */}
-                <motion.svg
-                  viewBox="0 0 400 400"
-                  aria-hidden="true"
-                  initial={{ scale: 0.08, rotate: -14, opacity: 0 }}
-                  animate={{
-                    scale: [0.08, 0.72, 1.18, 1.42],
-                    rotate: [-14, -2, 4, 8],
-                    opacity: [0, 1, 0.85, 0],
-                  }}
-                  transition={{
-                    duration: 1.18,
-                    delay: 0.14,
-                    times: [0, 0.32, 0.68, 1],
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  className="w-[min(90%,560px)] aspect-square overflow-visible"
-                >
-                  {/* Radial spokes shooting outward from center */}
-                  <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-                    {WEB_SPOKE_PATHS.map((d, i) => (
-                      <motion.path
-                        key={`s-ink-${i}`}
-                        d={d}
-                        stroke="#111111"
-                        strokeWidth="4.2"
-                        initial={{ pathLength: 0 }}
-                        animate={{ pathLength: 1 }}
-                        transition={{
-                          duration: 0.32,
-                          delay: 0.14 + (i % 3) * 0.02,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                      />
-                    ))}
-                    {WEB_SPOKE_PATHS.map((d, i) => (
-                      <motion.path
-                        key={`s-silk-${i}`}
-                        d={d}
-                        stroke="#ffffff"
-                        strokeWidth="2.1"
-                        initial={{ pathLength: 0 }}
-                        animate={{ pathLength: 1 }}
-                        transition={{
-                          duration: 0.32,
-                          delay: 0.14 + (i % 3) * 0.02,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                      />
-                    ))}
-                  </g>
-
-                  {/* Concentric scalloped web rings weaving outward in sync with the expanding window */}
-                  <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-                    {WEB_RING_PATHS.map((d, i) => (
-                      <motion.path
-                        key={`r-ink-${i}`}
-                        d={d}
-                        stroke="#111111"
-                        strokeWidth={i === 4 ? "4.6" : "3.4"}
-                        initial={{ pathLength: 0, opacity: 0 }}
-                        animate={{ pathLength: 1, opacity: 1 }}
-                        transition={{
-                          pathLength: { duration: 0.34, delay: 0.2 + i * 0.05, ease: [0.22, 1, 0.36, 1] },
-                          opacity: { duration: 0.16, delay: 0.2 + i * 0.05 },
-                        }}
-                      />
-                    ))}
-                    {WEB_RING_PATHS.map((d, i) => (
-                      <motion.path
-                        key={`r-silk-${i}`}
-                        d={d}
-                        stroke={i === 2 ? "#E4062F" : "#ffffff"}
-                        strokeWidth={i === 4 ? "2.4" : "1.8"}
-                        initial={{ pathLength: 0, opacity: 0 }}
-                        animate={{ pathLength: 1, opacity: 1 }}
-                        transition={{
-                          pathLength: { duration: 0.34, delay: 0.2 + i * 0.05, ease: [0.22, 1, 0.36, 1] },
-                          opacity: { duration: 0.16, delay: 0.2 + i * 0.05 },
-                        }}
-                      />
-                    ))}
-                  </g>
-
-                  {/* Center web splat node */}
-                  <motion.circle
-                    cx="200"
-                    cy="200"
-                    r="8"
-                    fill="#ffffff"
-                    stroke="#111111"
-                    strokeWidth="3"
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ duration: 0.22, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                  />
-                </motion.svg>
-
-                {/* Spider-Verse "THWIP!" comic burst popping near the left launch */}
+                {/* Compact Spider-Verse "THWIP!" burst right off the turntable edge */}
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.35, rotate: -15, x: -24 }}
+                  initial={{ opacity: 0, scale: 0.35, rotate: 14, x: 14 }}
                   animate={{
                     opacity: [0, 1, 1, 0],
-                    scale: [0.35, 1.12, 1, 0.88],
-                    rotate: -7,
+                    scale: [0.35, 1.12, 1, 0.85],
+                    rotate: 6,
                     x: 0,
                   }}
-                  transition={{ duration: 0.92, times: [0, 0.18, 0.7, 1], ease: [0.22, 1, 0.36, 1] }}
-                  style={{ left: "14%", top: "46%" }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2"
+                  transition={{ duration: 0.66, times: [0, 0.22, 0.68, 1], ease: [0.22, 1, 0.36, 1] }}
+                  style={{ right: "6px", top: "48%" }}
+                  className="absolute -translate-y-1/2"
                 >
                   <span
                     aria-hidden="true"
                     className="absolute inset-0 translate-x-[4px] translate-y-[4px] bg-[#E4062F] border-2 border-[#111111]"
                   />
                   <div
-                    className="relative px-3.5 py-1.5 border-[2.5px] border-[#111111] shadow-[4px_4px_0_#111111] font-sans font-black italic uppercase text-base xl:text-lg leading-none tracking-[0.04em] text-[#111111] whitespace-nowrap"
+                    className="relative px-3 py-1 border-[2.5px] border-[#111111] shadow-[3px_3px_0_#111111] font-sans font-black italic uppercase text-sm xl:text-base leading-none tracking-[0.04em] text-[#111111] whitespace-nowrap"
                     style={{
                       backgroundColor: "#FDE018",
                       backgroundImage:
@@ -732,7 +697,51 @@ export default function Home() {
               </motion.div>
             )}
           </AnimatePresence>
-        </motion.div>
+
+          {/* Reverse exit web THWIP! shooting from the left viewport edge to yank the album window off-left */}
+          <AnimatePresence>
+            {exitWindowThwipId !== null && (
+              <motion.div
+                key={exitWindowThwipId}
+                initial={{ opacity: 1 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0.2, ease: "easeOut" } }}
+                className="pointer-events-none hidden lg:flex items-center justify-start absolute top-0 bottom-0 -left-20 xl:-left-28 w-[260px] z-30 overflow-visible select-none"
+              >
+                <SpiderWebFan direction="right" className="w-[240px] h-[260px]" />
+
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.35, rotate: -14, x: -14 }}
+                  animate={{
+                    opacity: [0, 1, 1, 0],
+                    scale: [0.35, 1.12, 1, 0.85],
+                    rotate: -6,
+                    x: 0,
+                  }}
+                  transition={{ duration: 0.66, times: [0, 0.22, 0.68, 1], ease: [0.22, 1, 0.36, 1] }}
+                  style={{ left: "16px", top: "48%" }}
+                  className="absolute -translate-y-1/2"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 translate-x-[4px] translate-y-[4px] bg-[#E4062F] border-2 border-[#111111]"
+                  />
+                  <div
+                    className="relative px-3 py-1 border-[2.5px] border-[#111111] shadow-[3px_3px_0_#111111] font-sans font-black italic uppercase text-sm xl:text-base leading-none tracking-[0.04em] text-[#111111] whitespace-nowrap"
+                    style={{
+                      backgroundColor: "#FDE018",
+                      backgroundImage:
+                        "radial-gradient(rgba(218, 128, 0, 0.36) 1.1px, transparent 1.1px)",
+                      backgroundSize: "5px 5px",
+                    }}
+                  >
+                    THWIP!
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
         {/* RIGHT STAGE: Drop disc -> slide smoothly right -> glide smoothly up aligned with left window */}
         <div
@@ -784,15 +793,116 @@ export default function Home() {
           </motion.div>
         </div>
 
-        {/* Spotify-style Now Playing bar — appears smoothly AFTER turntable slides right and glides up */}
+        {/* Vertical Spider-Man fan web shooting down from the turntable to pull up the Spotify player */}
+        <AnimatePresence>
+          {spotifyThwipId !== null && (
+            <motion.div
+              key={spotifyThwipId}
+              initial={{ opacity: 1 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.2, ease: "easeOut" } }}
+              style={{
+                top: "calc(16px + min(48vw, 780px, 68dvh * 4 / 3) * 0.75 - 4px)",
+              }}
+              className="pointer-events-none hidden lg:flex justify-center items-start fixed lg:absolute right-5 xl:right-7 bottom-20 lg:bottom-24 z-30 w-[calc(min(48vw,780px,68dvh*4/3)*0.66+60px)] xl:w-[calc(min(48vw,780px,68dvh*4/3)*0.66+84px)] overflow-visible select-none"
+            >
+              <SpiderWebFan direction="down" className="w-[230px] h-full min-h-[210px]" />
+
+              {/* Compact Spider-Verse "THWIP!" burst right beneath the turntable */}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.35, rotate: 12, y: -12 }}
+                animate={{
+                  opacity: [0, 1, 1, 0],
+                  scale: [0.35, 1.12, 1, 0.85],
+                  rotate: 5,
+                  y: 0,
+                }}
+                transition={{ duration: 0.66, times: [0, 0.22, 0.68, 1], ease: [0.22, 1, 0.36, 1] }}
+                style={{ left: "50%", top: "14%" }}
+                className="absolute -translate-x-1/2 -translate-y-1/2"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 translate-x-[4px] translate-y-[4px] bg-[#E4062F] border-2 border-[#111111]"
+                />
+                <div
+                  className="relative px-3 py-1 border-[2.5px] border-[#111111] shadow-[3px_3px_0_#111111] font-sans font-black italic uppercase text-sm xl:text-base leading-none tracking-[0.04em] text-[#111111] whitespace-nowrap"
+                  style={{
+                    backgroundColor: "#FDE018",
+                    backgroundImage:
+                      "radial-gradient(rgba(218, 128, 0, 0.36) 1.1px, transparent 1.1px)",
+                    backgroundSize: "5px 5px",
+                  }}
+                >
+                  THWIP!
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Reverse exit web THWIP! shooting up from the bottom edge to yank the Spotify player down */}
+        <AnimatePresence>
+          {exitSpotifyThwipId !== null && (
+            <motion.div
+              key={exitSpotifyThwipId}
+              initial={{ opacity: 1 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.2, ease: "easeOut" } }}
+              className="pointer-events-none hidden lg:flex justify-center items-end fixed lg:absolute right-5 xl:right-7 bottom-0 h-[230px] z-30 w-[calc(min(48vw,780px,68dvh*4/3)*0.66+60px)] xl:w-[calc(min(48vw,780px,68dvh*4/3)*0.66+84px)] overflow-visible select-none"
+            >
+              <SpiderWebFan direction="up" className="w-[230px] h-[220px]" />
+
+              <motion.div
+                initial={{ opacity: 0, scale: 0.35, rotate: -12, y: 12 }}
+                animate={{
+                  opacity: [0, 1, 1, 0],
+                  scale: [0.35, 1.12, 1, 0.85],
+                  rotate: -5,
+                  y: 0,
+                }}
+                transition={{ duration: 0.66, times: [0, 0.22, 0.68, 1], ease: [0.22, 1, 0.36, 1] }}
+                style={{ left: "50%", bottom: "18px" }}
+                className="absolute -translate-x-1/2"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 translate-x-[4px] translate-y-[4px] bg-[#E4062F] border-2 border-[#111111]"
+                />
+                <div
+                  className="relative px-3 py-1 border-[2.5px] border-[#111111] shadow-[3px_3px_0_#111111] font-sans font-black italic uppercase text-sm xl:text-base leading-none tracking-[0.04em] text-[#111111] whitespace-nowrap"
+                  style={{
+                    backgroundColor: "#FDE018",
+                    backgroundImage:
+                      "radial-gradient(rgba(218, 128, 0, 0.36) 1.1px, transparent 1.1px)",
+                    backgroundSize: "5px 5px",
+                  }}
+                >
+                  THWIP!
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Spotify-style Now Playing bar — yanked smoothly up from below by the turntable web */}
         <AnimatePresence>
           {isSpotifyVisible && activeRecord && (
             <motion.div
               key="now-playing-bar"
-              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              initial={{ opacity: 0, y: 145, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.98 }}
-              transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+              exit={{
+                opacity: 0,
+                y: 165,
+                scale: 0.94,
+                transition: { duration: 0.34, delay: 0.12, ease: [0.4, 0, 1, 1] },
+              }}
+              transition={{
+                y: { type: "spring", stiffness: 210, damping: 21, mass: 0.9, delay: 0.14 },
+                scale: { type: "spring", stiffness: 230, damping: 22, delay: 0.14 },
+                opacity: { duration: 0.24, delay: 0.12, ease: [0.16, 1, 0.3, 1] },
+              }}
               className="hidden lg:block fixed lg:absolute right-5 xl:right-7 bottom-20 lg:bottom-24 z-20 w-[calc(min(48vw,780px,68dvh*4/3)*0.66+60px)] xl:w-[calc(min(48vw,780px,68dvh*4/3)*0.66+84px)]"
             >
               <NowPlayingBar

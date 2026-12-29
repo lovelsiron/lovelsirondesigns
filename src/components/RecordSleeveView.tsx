@@ -38,34 +38,29 @@ export default function RecordSleeveView({
     <motion.div
       key={record.id}
       style={{
-        transformOrigin: "center center",
+        transformOrigin: "right center",
         backgroundColor: panelBg,
       }}
       initial={{
         opacity: 0,
-        scale: 0.95,
-        clipPath: "inset(42% 44% 42% 44% round 260px)",
+        x: -140,
+        scale: 0.96,
       }}
       animate={{
-        opacity: [0, 1, 1],
-        scale: [0.95, 0.99, 1],
-        clipPath: [
-          "inset(42% 44% 42% 44% round 260px)",
-          "inset(14% 16% 14% 16% round 110px)",
-          "inset(0% 0% 0% 0% round 0px)",
-        ],
+        opacity: 1,
+        x: 0,
+        scale: 1,
       }}
       exit={{
         opacity: 0,
-        scale: 0.96,
-        clipPath: "inset(38% 40% 38% 40% round 200px)",
-        transition: { duration: 0.26, ease: [0.4, 0, 1, 1] },
+        x: -160,
+        scale: 0.94,
+        transition: { duration: 0.34, delay: 0.12, ease: [0.4, 0, 1, 1] },
       }}
       transition={{
-        duration: 0.88,
-        delay: 0.26,
-        times: [0, 0.48, 1],
-        ease: [0.22, 1, 0.36, 1],
+        x: { type: "spring", stiffness: 205, damping: 22, mass: 0.9, delay: 0.14 },
+        scale: { type: "spring", stiffness: 230, damping: 24, delay: 0.14 },
+        opacity: { duration: 0.24, delay: 0.12, ease: [0.16, 1, 0.3, 1] },
       }}
       className="relative w-full h-full max-h-full flex flex-col border-2 border-[var(--ink)] overflow-hidden"
     >
