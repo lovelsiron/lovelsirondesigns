@@ -58,6 +58,7 @@ function ComicTooltip({
 interface TurntableProps {
   activeRecord: VinylRecord | null;
   isPlaying: boolean;
+  isHandlingDisc?: boolean;
   volume: number;
   isMuted?: boolean;
   isDropTarget?: boolean;
@@ -86,6 +87,7 @@ interface TurntableProps {
 export default function Turntable({
   activeRecord,
   isPlaying,
+  isHandlingDisc = false,
   volume,
   isMuted = false,
   isDropTarget = false,
@@ -169,10 +171,12 @@ export default function Turntable({
 
   const hintsVisible = showHints && activeRecord === null;
 
-  const armAngle = isPlaying ? 21 : activeRecord ? 11 : 0;
-  const shadowOffset = isPlaying
-    ? { x: 4, y: 7, opacity: 0.18 }
-    : { x: 13, y: 18, opacity: 0.12 };
+  // Park tonearm completely off the platter (0°) whenever a disc is being dragged or snapped on
+  const armAngle = isHandlingDisc ? 0 : isPlaying ? 21 : activeRecord ? 11 : 0;
+  const shadowOffset =
+    !isHandlingDisc && isPlaying
+      ? { x: 4, y: 7, opacity: 0.18 }
+      : { x: 13, y: 18, opacity: 0.12 };
 
   const handleKnobTurn = () => {
     setKnobSteps((s) => s + 1);

@@ -268,10 +268,10 @@ export default function VinylShelf({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -24, scale: 0.98 }}
       transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-      className="w-full h-full flex flex-col justify-between pt-6 sm:pt-8 lg:pt-10 xl:pt-12 pb-0"
+      className="w-full h-full flex flex-col py-0"
     >
-      {/* Top-Left Intro Block */}
-      <div className="w-full pr-4">
+      {/* Top-Left Intro Block — centered vertically so space above (logo) and below (album covers) stays balanced */}
+      <div className="flex-1 min-h-0 flex flex-col justify-center pb-2 w-full pr-4">
         <h1 className="font-sans font-extrabold text-2xl sm:text-3xl lg:text-[34px] xl:text-[42px] 2xl:text-[46px] leading-[1.08] tracking-tight text-[var(--ink)] lg:whitespace-nowrap">
           Good{" "}
           <span className="relative inline-block px-0.5">
@@ -308,7 +308,7 @@ export default function VinylShelf({
       {/* Bottom-Left Stack of Larger 1:1 Square Album Covers pushed down toward bottom edge */}
       <div
         onMouseLeave={() => setHoveredId(null)}
-        className="relative w-full max-w-[520px] lg:max-w-[600px] xl:max-w-[680px] mt-auto -mb-32 sm:-mb-40 lg:-mb-52 xl:-mb-64"
+        className="relative shrink-0 w-full max-w-[520px] lg:max-w-[600px] xl:max-w-[680px] -mb-32 sm:-mb-40 lg:-mb-52 xl:-mb-64"
       >
         {(() => {
           const orderedRecords = [...records].reverse();

@@ -21,6 +21,16 @@
   --muted: rgba(22, 22, 22, 0.62);
   --panel-bg: #ffffff;
   --panel-alt: #f2f2f2;
+  --window-bar-bg: #161616;
+  --window-bar-muted: rgba(242, 242, 242, 0.65);
+  --window-bar-border: #f2f2f2;
+  --player-bg: #161616;
+  --player-border: rgba(255, 255, 255, 0.14);
+  --player-ink: #ffffff;
+  --player-muted: rgba(255, 255, 255, 0.62);
+  --player-track: rgba(255, 255, 255, 0.25);
+  --player-btn-bg: #ffffff;
+  --player-btn-ink: #161616;
   --deck-bg: #161616;
   --deck-bay: #1f1f1f;
   --deck-surface: #1d1d1d;
@@ -51,6 +61,16 @@
   --muted: rgba(242, 242, 242, 0.6);
   --panel-bg: #161616;
   --panel-alt: #1f1f1f;
+  --window-bar-bg: #ffffff;
+  --window-bar-muted: rgba(22, 22, 22, 0.62);
+  --window-bar-border: #161616;
+  --player-bg: #ffffff;
+  --player-border: rgba(22, 22, 22, 0.15);
+  --player-ink: #161616;
+  --player-muted: rgba(22, 22, 22, 0.6);
+  --player-track: rgba(22, 22, 22, 0.2);
+  --player-btn-bg: #161616;
+  --player-btn-ink: #ffffff;
   --deck-bg: #f2f2f2;
   --deck-bay: #f2f2f2;
   --deck-surface: #f2f2f2;
@@ -100,7 +120,7 @@ body {
   inset: 0;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 600 600' preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.016 0.022' numOctaves='5' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.08  0 0 0 0 0.08  0 0 0 0 0.08  0 0 0 1.4 -0.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
   background-size: cover;
-  opacity: 0.28;
+  opacity: 0.09;
   mix-blend-mode: multiply;
 }
 
@@ -109,7 +129,7 @@ body {
   inset: 0;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 320 320' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.42' numOctaves='3' seed='19' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.08  0 0 0 0 0.08  0 0 0 0 0.08  0 0 0 4.5 -3.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
   background-size: 320px 320px;
-  opacity: 0.38;
+  opacity: 0.14;
   mix-blend-mode: multiply;
 }
 
@@ -117,9 +137,9 @@ body {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse at 18% 22%, rgba(22, 22, 22, 0.07) 0%, transparent 52%),
-    radial-gradient(ellipse at 82% 78%, rgba(22, 22, 22, 0.08) 0%, transparent 54%),
-    radial-gradient(ellipse at center, transparent 52%, rgba(22, 22, 22, 0.14) 100%);
+    radial-gradient(ellipse at 18% 22%, rgba(22, 22, 22, 0.025) 0%, transparent 52%),
+    radial-gradient(ellipse at 82% 78%, rgba(22, 22, 22, 0.03) 0%, transparent 54%),
+    radial-gradient(ellipse at center, transparent 58%, rgba(22, 22, 22, 0.05) 100%);
 }
 
 .dark .grunge-clouds {
