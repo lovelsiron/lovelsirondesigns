@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import {
   Pause,
@@ -49,18 +49,39 @@ export default function NowPlayingBar({
   onToggleMute,
   onOpenCover,
 }: NowPlayingBarProps) {
-  const { theme } = useTheme();
+  const { theme, resolvedTheme } = useTheme();
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
-  const isDark = mounted ? theme === "dark" : true;
+  const isDark = mounted ? (resolvedTheme ?? theme) !== "light" : true;
 
   const progressRef = useRef<HTMLDivElement | null>(null);
   const volumeRef = useRef<HTMLDivElement | null>(null);
+  const volumeAreaRef = useRef<HTMLDivElement | null>(null);
   const [isDraggingProgress, setIsDraggingProgress] = useState(false);
   const [isDraggingVolume, setIsDraggingVolume] = useState(false);
+
+  // Allow mouse scroll wheel anywhere over the volume icon/slider to smoothly adjust volume
+  useEffect(() => {
+    const el = volumeAreaRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.05 : -0.05;
+      const base = isMuted ? 0 : volume;
+      const next = Math.max(0, Math.min(1, Math.round((base + delta) * 100) / 100));
+      if (isMuted && next > 0) {
+        onToggleMute();
+      }
+      onVolumeChange(next);
+    };
+
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, [volume, isMuted, onVolumeChange, onToggleMute]);
 
   // Always contrast cleanly against the page background (white in dark mode, dark in light mode)
   const palette = isDark
@@ -314,8 +335,11 @@ export default function NowPlayingBar({
           </div>
         </div>
 
-        {/* RIGHT (sm+): Clickable Mute Icon + Synced Volume Bar */}
-        <div className="hidden sm:flex items-center justify-end gap-2.5 shrink-0 w-[23%] min-w-[96px]">
+        {/* RIGHT (sm+): Clickable Mute Icon + Synced Volume Bar (supports drag, click & mouse wheel) */}
+        <div
+          ref={volumeAreaRef}
+          className="hidden sm:flex items-center justify-end gap-2.5 shrink-0 w-[23%] min-w-[96px]"
+        >
           <button
             type="button"
             onClick={onToggleMute}

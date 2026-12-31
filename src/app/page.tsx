@@ -10,6 +10,7 @@ import Turntable from "@/components/Turntable";
 import NowPlayingBar from "@/components/NowPlayingBar";
 import SpiderWebFan from "@/components/SpiderWebFan";
 import Cover3DModal from "@/components/Cover3DModal";
+import SpiderVersePortalLoader from "@/components/SpiderVersePortalLoader";
 import { playVinylSnapSfx, playWebThwipSfx } from "@/lib/vinylAudioSfx";
 
 interface DragState {
@@ -41,15 +42,26 @@ type DeckPhase =
   | "exitSpotify"
   | "exitDown";
 
-const DEFAULT_BG_MUSIC = "/audio/bg-music.mp3";
+const BG_MUSIC_TRACKS = [
+  "/audio/bg-music.mp3",
+  "/audio/bg-music2.mp3",
+] as const;
+
+// Perceptual volume curve + calmer max ceiling so mastered MP3s sit at a cozy level (20% default ≈ -29 dB)
+function toAudioGain(sliderVolume: number): number {
+  if (sliderVolume <= 0) return 0;
+  return Math.min(0.45, Math.pow(sliderVolume, 1.6) * 0.45);
+}
 
 export default function Home() {
   const [activeId, setActiveId] = useState<VinylRecord["id"] | null>(null);
   const [selectedTrackIdx, setSelectedTrackIdx] = useState(0);
   const [deckPhase, setDeckPhase] = useState<DeckPhase>("idle");
+  const [isIntroDone, setIsIntroDone] = useState(false);
+  const [bgTrackIdx, setBgTrackIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
-  const [volume, setVolume] = useState(0.2);
+  const [volume, setVolume] = useState(0.4);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isCoverModalOpen, setIsCoverModalOpen] = useState(false);
@@ -64,7 +76,7 @@ export default function Home() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const needsGestureRef = useRef(false);
-  const playbackStateRef = useRef({ isPlaying: true, isMuted: false, volume: 0.2 });
+  const playbackStateRef = useRef({ isPlaying: false, isMuted: false, volume: 0.4 });
   const choreographyTimersRef = useRef<number[]>([]);
   const turntableBoxRef = useRef<HTMLDivElement | null>(null);
   const mobileTurntableBoxRef = useRef<HTMLDivElement | null>(null);
@@ -118,9 +130,23 @@ export default function Home() {
     deckPhase === "exitSpotify" ||
     deckPhase === "exitDown";
   const isHandlingDisc = dragState !== null || snapState !== null;
-  const effectiveIsPlaying = isPlaying && !isHandlingDisc;
-  const desiredAudioSrc = activeRecord?.audio ?? DEFAULT_BG_MUSIC;
-  const audioSrc = desiredAudioSrc === failedSrc ? DEFAULT_BG_MUSIC : desiredAudioSrc;
+  const effectiveIsPlaying = isIntroDone && isPlaying && !isHandlingDisc;
+  const handleIntroComplete = useCallback(() => {
+    setIsIntroDone(true);
+  }, []);
+  const currentBgTrack = BG_MUSIC_TRACKS[bgTrackIdx];
+  const desiredAudioSrc = activeRecord?.audio ?? currentBgTrack;
+  const isPlayingBgMusic =
+    activeRecord === null || desiredAudioSrc === failedSrc;
+  const audioSrc = isPlayingBgMusic ? currentBgTrack : desiredAudioSrc;
+
+  // Randomly pick starting homepage track (bg-music.mp3 or bg-music2.mp3) on client load
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setBgTrackIdx(Math.random() < 0.5 ? 0 : 1);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const clearChoreographyTimers = useCallback(() => {
     for (const id of choreographyTimersRef.current) {
@@ -139,7 +165,7 @@ export default function Home() {
     if (!audio) return;
 
     audio.muted = muted;
-    audio.volume = vol;
+    audio.volume = toAudioGain(vol);
 
     if (!playing || muted || vol <= 0) {
       audio.pause();
@@ -164,7 +190,7 @@ export default function Home() {
     if (!audio) return;
 
     audio.muted = isMuted;
-    audio.volume = volume;
+    audio.volume = toAudioGain(volume);
 
     if (effectiveIsPlaying && !isMuted && volume > 0) {
       tryPlayAudio();
@@ -192,10 +218,18 @@ export default function Home() {
   }, [tryPlayAudio]);
 
   const handleAudioError = useCallback(() => {
-    if (audioSrc !== DEFAULT_BG_MUSIC) {
+    if (!isPlayingBgMusic) {
       setFailedSrc(audioSrc);
+    } else if (audioSrc !== BG_MUSIC_TRACKS[0]) {
+      setBgTrackIdx(0);
     }
-  }, [audioSrc]);
+  }, [audioSrc, isPlayingBgMusic]);
+
+  const handleAudioEnded = useCallback(() => {
+    if (isPlayingBgMusic) {
+      setBgTrackIdx((prev) => (prev + 1) % BG_MUSIC_TRACKS.length);
+    }
+  }, [isPlayingBgMusic]);
 
   // Choreographed entry sequence: seat vinyl & drop tonearm -> once arm is on vinyl, slide right -> move up -> reveal Spotify player
   const runDeckOpenSequence = useCallback(
@@ -597,15 +631,18 @@ export default function Home() {
 
   return (
     <main className="relative h-dvh w-full overflow-hidden flex flex-col">
-      {/* Background & album music player — defaults to public/audio/bg-music.mp3 */}
+      {/* Monochrome Spider-Verse hexagonal portal intro loader (~2s) */}
+      <SpiderVersePortalLoader onComplete={handleIntroComplete} />
+
+      {/* Background & album music player — starts once intro portal finishes */}
       <audio
         ref={audioRef}
         src={audioSrc}
-        autoPlay={!isMuted}
         muted={isMuted}
-        loop
+        loop={!isPlayingBgMusic}
         preload="auto"
         onCanPlay={tryPlayAudio}
+        onEnded={handleAudioEnded}
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;
           setDuration(Number.isFinite(el.duration) ? el.duration : 0);

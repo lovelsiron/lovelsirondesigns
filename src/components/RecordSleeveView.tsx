@@ -28,13 +28,13 @@ export default function RecordSleeveView({
   onOpenCover,
   onClose,
 }: RecordSleeveViewProps) {
-  const { theme } = useTheme();
+  const { theme, resolvedTheme } = useTheme();
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
-  const isDark = mounted ? theme === "dark" : true;
+  const isDark = mounted ? (resolvedTheme ?? theme) !== "light" : true;
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const { scrollYProgress } = useScroll({ container: scrollContainerRef });
   const smoothProgress = useSpring(scrollYProgress, {
@@ -102,7 +102,7 @@ export default function RecordSleeveView({
             borderColor: barBorder,
             boxShadow: `3px 3px 0 ${barBorder}`,
           }}
-          className="brutal-btn shrink-0 h-7 px-2.5 sm:px-3 bg-accent text-white flex items-center gap-1.5 font-sans text-[10.5px] sm:text-[11px] font-bold tracking-tight cursor-pointer whitespace-nowrap"
+          className="brutal-btn shrink-0 h-7 px-2.5 sm:px-3 bg-accent text-white flex items-center gap-1.5 font-sans text-[10.5px] sm:text-[11px] font-bold uppercase tracking-[0.04em] cursor-pointer whitespace-nowrap"
         >
           <ArrowLeft size={12} strokeWidth={2.6} />
           <span className="hidden sm:inline">Back to Vinyl Records</span>
@@ -120,8 +120,12 @@ export default function RecordSleeveView({
       {/* Scrollable solid window interior (@container enables container-query responsiveness inside every window!) */}
       <div
         ref={scrollContainerRef}
-        style={{ backgroundColor: panelBg }}
-        className="@container flex-1 min-h-0 overflow-y-auto scroll-smooth p-4 sm:p-6 xl:p-8"
+        style={{
+          backgroundColor: record.id === "contact" ? "#f2ede2" : panelBg,
+        }}
+        className={`@container flex-1 min-h-0 overflow-y-auto scroll-smooth ${
+          record.id === "contact" ? "p-0" : "p-4 sm:p-6 xl:p-8"
+        }`}
       >
         {record.id === "about" && (
           <AboutMeContent

@@ -128,8 +128,6 @@ export default function PlaylistPortfolioContent({
         chipText: "#f4f4f4",
         thumbBg: "#141414",
         thumbBorder: "rgba(255, 255, 255, 0.14)",
-        headerGrad:
-          "linear-gradient(180deg, rgba(228, 6, 47, 0.28) 0%, rgba(228, 6, 47, 0.06) 65%, transparent 100%)",
         drawerBg: "rgba(255, 255, 255, 0.035)",
       }
     : {
@@ -146,8 +144,6 @@ export default function PlaylistPortfolioContent({
         chipText: "#161616",
         thumbBg: "#f2f1ed",
         thumbBorder: "rgba(22, 22, 22, 0.15)",
-        headerGrad:
-          "linear-gradient(180deg, rgba(228, 6, 47, 0.14) 0%, rgba(228, 6, 47, 0.03) 65%, transparent 100%)",
         drawerBg: "rgba(22, 22, 22, 0.03)",
       };
 
@@ -193,8 +189,7 @@ export default function PlaylistPortfolioContent({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.42, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-        style={{ backgroundImage: colors.headerGrad }}
-        className="-mx-4 sm:-mx-6 xl:-mx-8 -mt-4 sm:-mt-6 xl:-mt-8 px-4 sm:px-6 xl:px-8 pt-4 @md:pt-6 pb-4 @md:pb-5 flex flex-row items-end gap-3.5 @md:gap-6"
+        className="pb-4 @md:pb-5 flex flex-row items-end gap-3.5 @md:gap-6"
       >
         {/* Clickable Album Record Cover -> Opens 3D Sleeve Lightbox */}
         <button
@@ -249,8 +244,8 @@ export default function PlaylistPortfolioContent({
             {record.tagline}
           </p>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] font-sans">
-            <div className="h-5 w-5 rounded-full overflow-hidden border border-[#E4062F]/70 bg-[#161616] shrink-0">
+          <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm @md:text-[15px] @3xl:text-[16px] font-sans">
+            <div className="h-7 w-7 @md:h-8 @md:w-8 rounded-full overflow-hidden border-[1.5px] border-[#E4062F]/80 bg-[#161616] shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/about-portrait.jpg"
@@ -262,15 +257,8 @@ export default function PlaylistPortfolioContent({
               - lovel
             </span>
             <span style={{ color: colors.subtle }}>•</span>
-            <span style={{ color: colors.muted }} className="font-medium">
+            <span style={{ color: colors.muted }} className="font-semibold">
               {tracks.length} {tracks.length === 1 ? "project" : "projects"}
-            </span>
-            <span style={{ color: colors.subtle }}>•</span>
-            <span
-              style={{ color: colors.muted }}
-              className="font-mono text-[10.5px] uppercase tracking-[0.08em]"
-            >
-              {record.catalog}
             </span>
           </div>
         </div>

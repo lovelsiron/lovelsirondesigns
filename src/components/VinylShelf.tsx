@@ -1,8 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { VinylRecord } from "@/data/records";
+import { SpiderVerseGlitchWord } from "@/components/TextEffects";
+
+const HOME_GLITCH_WORDS = [
+  "experiences.",
+  "stories.",
+  "possibilities.",
+  "reality.",
+  "something extraordinary.",
+] as const;
 
 interface VinylShelfProps {
   records: VinylRecord[];
@@ -98,160 +107,6 @@ export function VinylPeekDisc({
 /** Clean monochrome vinyl disc center label accents */
 const SLEEVE_ACCENTS = ["#E4062F", "#161616", "#2B2B2B", "#E4062F"] as const;
 
-type ShapeKind = "circle" | "square" | "triangle" | "pill" | "diamond" | "hex" | "ring";
-type MorphStage = "shapesA" | "shapesB" | "word";
-
-const SHAPE_LETTERS: {
-  char: string;
-  shapeA: ShapeKind;
-  shapeB: ShapeKind;
-  colorA: string;
-  colorB: string;
-}[] = [
-  { char: "s", shapeA: "circle", shapeB: "diamond", colorA: "#E4062F", colorB: "var(--ink)" },
-  { char: "h", shapeA: "square", shapeB: "circle", colorA: "var(--ink)", colorB: "#E4062F" },
-  { char: "a", shapeA: "triangle", shapeB: "hex", colorA: "#E4062F", colorB: "var(--ink)" },
-  { char: "p", shapeA: "pill", shapeB: "triangle", colorA: "var(--ink)", colorB: "#E4062F" },
-  { char: "e", shapeA: "diamond", shapeB: "ring", colorA: "#E4062F", colorB: "var(--ink)" },
-];
-
-const STAGE_DURATIONS: Record<MorphStage, number> = {
-  shapesA: 820,
-  shapesB: 820,
-  word: 2500,
-};
-
-const NEXT_STAGE: Record<MorphStage, MorphStage> = {
-  shapesA: "shapesB",
-  shapesB: "word",
-  word: "shapesA",
-};
-
-function GeometricPrimitive({ kind, color }: { kind: ShapeKind; color: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className="w-[0.72em] h-[0.72em] overflow-visible">
-      {kind === "circle" && <circle cx="12" cy="12" r="9.5" fill={color} />}
-      {kind === "square" && <rect x="4" y="2.5" width="16" height="19" rx="2.5" fill={color} />}
-      {kind === "triangle" && <polygon points="12,2.5 22,20.5 2,20.5" fill={color} />}
-      {kind === "pill" && <rect x="3" y="4.5" width="18" height="15" rx="7.5" fill={color} />}
-      {kind === "diamond" && <polygon points="12,2 22,12 12,22 2,12" fill={color} />}
-      {kind === "hex" && <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill={color} />}
-      {kind === "ring" && (
-        <circle cx="12" cy="12" r="8" fill="none" stroke={color} strokeWidth="4" />
-      )}
-    </svg>
-  );
-}
-
-/** Continuously loops: geometric shapes -> warp to second shape set -> morph into "shape" -> repeat */
-function MorphingShapeWord() {
-  const [stage, setStage] = useState<MorphStage>("shapesA");
-
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      setStage(NEXT_STAGE[stage]);
-    }, STAGE_DURATIONS[stage]);
-    return () => window.clearTimeout(id);
-  }, [stage]);
-
-  const isShapes = stage !== "word";
-
-  return (
-    <span
-      onMouseEnter={() => {
-        if (stage === "word") setStage("shapesA");
-      }}
-      aria-label="shape"
-      className="relative inline-flex items-baseline cursor-default select-none"
-    >
-      {/* Subtle vector selection frame while geometric shapes warp and transform */}
-      <motion.span
-        aria-hidden="true"
-        initial={false}
-        animate={{
-          opacity: isShapes ? 1 : 0,
-          scaleX: stage === "shapesB" ? 1.03 : 1,
-          scaleY: stage === "shapesB" ? 0.96 : 1,
-        }}
-        transition={{ type: "spring", stiffness: 280, damping: 20 }}
-        className="pointer-events-none absolute -inset-x-1.5 -inset-y-1 border border-dashed border-[#E4062F]/55"
-      >
-        <span className="absolute -top-[3px] -left-[3px] h-[5px] w-[5px] bg-[#E4062F]" />
-        <span className="absolute -top-[3px] -right-[3px] h-[5px] w-[5px] bg-[#E4062F]" />
-        <span className="absolute -bottom-[3px] -left-[3px] h-[5px] w-[5px] bg-[#E4062F]" />
-        <span className="absolute -bottom-[3px] -right-[3px] h-[5px] w-[5px] bg-[#E4062F]" />
-      </motion.span>
-
-      {SHAPE_LETTERS.map((item, idx) => (
-        <span
-          key={`${item.char}-${idx}`}
-          aria-hidden="true"
-          className="relative inline-flex items-center justify-center"
-        >
-          {/* Shape Set A */}
-          <motion.span
-            initial={false}
-            animate={
-              stage === "shapesA"
-                ? { opacity: 1, scale: 1, rotate: 0, skewX: 0 }
-                : { opacity: 0, scale: 0.25, rotate: 60, skewX: -12 }
-            }
-            transition={{
-              type: "spring",
-              stiffness: 320,
-              damping: 20,
-              delay: idx * 0.045,
-            }}
-            className="pointer-events-none absolute inset-0 flex items-center justify-center"
-          >
-            <GeometricPrimitive kind={item.shapeA} color={item.colorA} />
-          </motion.span>
-
-          {/* Shape Set B (warps from Set A before morphing into letters) */}
-          <motion.span
-            initial={false}
-            animate={
-              stage === "shapesB"
-                ? { opacity: 1, scale: 1, rotate: 0, skewX: 0 }
-                : stage === "shapesA"
-                  ? { opacity: 0, scale: 0.25, rotate: -60, skewX: 12 }
-                  : { opacity: 0, scale: 0.15, rotate: 85, skewX: -10 }
-            }
-            transition={{
-              type: "spring",
-              stiffness: 320,
-              damping: 20,
-              delay: idx * 0.045,
-            }}
-            className="pointer-events-none absolute inset-0 flex items-center justify-center"
-          >
-            <GeometricPrimitive kind={item.shapeB} color={item.colorB} />
-          </motion.span>
-
-          {/* Actual typographic letter emerging from the warped shapes */}
-          <motion.span
-            initial={false}
-            animate={
-              stage === "word"
-                ? { opacity: 1, scale: 1, y: 0, rotate: 0 }
-                : { opacity: 0, scale: 0.25, y: 5, rotate: -16 }
-            }
-            transition={{
-              type: "spring",
-              stiffness: 340,
-              damping: 22,
-              delay: stage === "word" ? idx * 0.055 + 0.04 : idx * 0.03,
-            }}
-            className="inline-block"
-          >
-            {item.char}
-          </motion.span>
-        </span>
-      ))}
-    </span>
-  );
-}
-
 export default function VinylShelf({
   records,
   activeId,
@@ -281,32 +136,15 @@ export default function VinylShelf({
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className="w-full h-full flex flex-col py-0"
     >
-      {/* Intro Block — compact & fluid on phones/tablets, balanced above sleeves on desktop */}
-      <div className="shrink-0 lg:flex-1 lg:min-h-0 flex flex-col justify-start lg:justify-center pb-2 lg:pb-2 w-full pr-0 lg:pr-4">
-        <h1 className="font-sans font-extrabold text-[23px] sm:text-[32px] md:text-[38px] lg:text-[32px] xl:text-[42px] 2xl:text-[46px] leading-[1.12] lg:leading-[1.08] tracking-tight text-[var(--ink)] xl:whitespace-nowrap">
-          Good{" "}
-          <span className="relative inline-block px-0.5">
-            ideas
-            <svg
-              viewBox="0 0 160 66"
-              fill="none"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-x-[15%] -inset-y-[22%] w-[130%] h-[144%] overflow-visible"
-            >
-              <motion.path
-                d="M 52 16 C 18 24, 4 40, 14 52 C 26 64, 102 64, 138 48 C 160 38, 160 16, 132 10 C 110 5, 86 6, 70 9"
-                stroke="#E4062F"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                initial={{ pathLength: 0, opacity: 0 }}
-                animate={{ pathLength: 1, opacity: 1 }}
-                transition={{ duration: 0.85, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              />
-            </svg>
-          </span>{" "}
-          deserve to take <MorphingShapeWord />.
+      {/* Intro Block — isolated below the vinyl sleeve stack so hovered sleeves always rise cleanly in front */}
+      <div className="relative z-0 isolate shrink-0 lg:flex-1 lg:min-h-0 flex flex-col justify-start lg:justify-center pb-2 lg:pb-2 w-full pr-0 lg:pr-4">
+        <h1 className="font-sans font-extrabold text-[22px] sm:text-[30px] md:text-[36px] lg:text-[30px] xl:text-[36px] 2xl:text-[42px] leading-[1.12] lg:leading-[1.08] tracking-tight text-[var(--ink)] xl:whitespace-nowrap">
+          I turn ideas into{" "}
+          <SpiderVerseGlitchWord
+            words={HOME_GLITCH_WORDS}
+            intervalMs={1800}
+            className="text-[#E4062F]"
+          />
         </h1>
 
         <p className="mt-2 sm:mt-3 font-sans text-[13.5px] sm:text-[15.5px] md:text-[16.5px] lg:text-[16px] xl:text-[18px] leading-snug sm:leading-relaxed text-[var(--ink)] w-full max-w-[600px] lg:w-[min(56vw,780px)] xl:w-[860px] xl:max-w-none">
@@ -319,7 +157,7 @@ export default function VinylShelf({
       {/* MOBILE & TABLET PORTRAIT (< lg): HORIZONTAL OVERLAPPING VINYL STACK */}
       <div
         onMouseLeave={() => setMobileHoveredId(null)}
-        className="flex lg:hidden flex-1 min-h-0 w-full items-center justify-center py-2"
+        className="relative z-10 flex lg:hidden flex-1 min-h-0 w-full items-center justify-center py-2"
       >
         <div
           style={{
@@ -391,10 +229,10 @@ export default function VinylShelf({
 
                 {/* Square 1:1 Album Sleeve */}
                 <div
-                  className={`relative z-10 w-full h-full overflow-hidden bg-[#161616] text-white flex flex-col justify-between border border-white/10 transition-shadow duration-200 ${
+                  className={`relative z-10 w-full h-full overflow-hidden bg-[#161616] text-white flex flex-col justify-between border transition-all duration-200 ${
                     isDragging || isActive || isHovered
-                      ? "shadow-[4px_4px_0_#E4062F]"
-                      : "shadow-[0_10px_22px_rgba(0,0,0,0.38)]"
+                      ? "border-white/25 shadow-[4px_4px_0_#E4062F]"
+                      : "border-white/15 shadow-[0_10px_22px_rgba(0,0,0,0.38)]"
                   }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -418,7 +256,7 @@ export default function VinylShelf({
                       </span>
                       <span
                         style={{ writingMode: "vertical-rl" }}
-                        className="font-display font-bold text-[10px] sm:text-[12px] tracking-tight uppercase text-white/95 truncate max-h-[68%] rotate-180"
+                        className="font-sans font-extrabold text-[11px] sm:text-[13px] tracking-tight text-white/95 truncate max-h-[68%] rotate-180"
                       >
                         {record.shortTitle}
                       </span>
@@ -434,10 +272,10 @@ export default function VinylShelf({
                   {(idx === 0 || isHovered) && (
                     <div className="relative z-10 px-2.5 sm:px-3.5 py-2 sm:py-2.5 bg-gradient-to-b from-black/88 via-black/55 to-transparent flex items-center justify-between gap-1.5 shrink-0">
                       <div className="flex items-baseline gap-1.5 min-w-0">
-                        <span className="font-mono text-xs sm:text-sm font-bold tracking-tight shrink-0">
+                        <span className="font-mono text-sm sm:text-base font-bold tracking-tight shrink-0">
                           {num}
                         </span>
-                        <span className="font-display font-bold text-[11px] sm:text-[13px] tracking-tight uppercase truncate">
+                        <span className="font-sans font-extrabold text-sm sm:text-base tracking-tight truncate">
                           {record.shortTitle}
                         </span>
                       </div>
@@ -470,7 +308,7 @@ export default function VinylShelf({
       {/* DESKTOP (lg+): Original Bottom-Left Vertical Stack of 1:1 Square Album Covers */}
       <div
         onMouseLeave={() => setHoveredId(null)}
-        className="hidden lg:block relative shrink-0 w-full max-w-[520px] lg:max-w-[540px] xl:max-w-[680px] -mb-32 sm:-mb-40 lg:-mb-48 xl:-mb-64"
+        className="hidden lg:block relative z-10 shrink-0 w-full max-w-[520px] lg:max-w-[540px] xl:max-w-[680px] -mb-32 sm:-mb-40 lg:-mb-48 xl:-mb-64"
       >
         {(() => {
           const orderedRecords = [...records].reverse();
@@ -550,10 +388,10 @@ export default function VinylShelf({
 
               {/* Perfect 1:1 square album sleeve */}
               <div
-                className={`relative z-10 w-full h-full overflow-hidden bg-[#161616] text-white flex flex-col justify-between transition-shadow duration-200 ${
+                className={`relative z-10 w-full h-full overflow-hidden bg-[#161616] text-white flex flex-col justify-between border transition-all duration-200 ${
                   isDragging || isActive || isHovered
-                    ? "shadow-[6px_6px_0_#E4062F]"
-                    : "shadow-[0_12px_28px_rgba(0,0,0,0.35)]"
+                    ? "border-white/25 shadow-[6px_6px_0_#E4062F]"
+                    : "border-white/15 shadow-[0_12px_28px_rgba(0,0,0,0.35)]"
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -575,11 +413,11 @@ export default function VinylShelf({
                   style={{ height: isAboveHovered ? 89 : 78 }}
                   className="relative z-10 px-5 sm:px-6 bg-gradient-to-b from-black/85 via-black/55 to-transparent flex items-center justify-between gap-2.5 shrink-0"
                 >
-                  <div className="flex items-baseline gap-2.5 min-w-0">
-                    <span className="font-mono text-base sm:text-lg font-bold tracking-tight shrink-0">
+                  <div className="flex items-baseline gap-3 min-w-0">
+                    <span className="font-mono text-lg sm:text-xl xl:text-[22px] font-bold tracking-tight shrink-0">
                       {num}
                     </span>
-                    <span className="font-display font-bold text-sm sm:text-base xl:text-lg tracking-tight uppercase truncate">
+                    <span className="font-sans font-extrabold text-xl sm:text-2xl xl:text-[26px] tracking-tight truncate">
                       {record.title}
                     </span>
                   </div>

@@ -22,14 +22,14 @@ export default function MinimalHeader({
   onToggleMute,
   onReset,
 }: MinimalHeaderProps) {
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
 
-  const isDark = mounted ? theme === "dark" : true;
+  const isDark = mounted ? (resolvedTheme ?? theme) !== "light" : true;
 
   return (
     <header className="relative z-40 shrink-0 w-full">
@@ -57,9 +57,9 @@ export default function MinimalHeader({
 
         {/* Right: Subtle status + Master Mute Note + Signature F-stop Theme Switch */}
         <div className="flex items-center gap-2 sm:gap-3.5">
-          <div className="hidden md:flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-2.5">
             <span
-              className={`h-2 w-2 rounded-full border border-[var(--ink)] ${
+              className={`h-2.5 w-2.5 rounded-full border border-[var(--ink)] ${
                 isPlaying
                   ? "bg-accent"
                   : activeRecord
@@ -67,7 +67,7 @@ export default function MinimalHeader({
                     : "bg-transparent"
               }`}
             />
-            <span className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--muted)]">
+            <span className="font-mono text-xs lg:text-[13px] font-semibold tracking-[0.12em] uppercase text-[var(--muted)]">
               {activeRecord
                 ? `${isPlaying ? "Spinning" : "Paused"} · ${activeRecord.shortTitle}`
                 : isPlaying
