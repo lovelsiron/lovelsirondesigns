@@ -88,6 +88,7 @@ const SPIDERVERSE_GLITCH_CSS = `
 interface SpiderVerseGlitchWordProps {
   words: readonly string[];
   intervalMs?: number;
+  active?: boolean;
   lockWidth?: boolean;
   className?: string;
 }
@@ -95,6 +96,7 @@ interface SpiderVerseGlitchWordProps {
 export function SpiderVerseGlitchWord({
   words,
   intervalMs = 2500,
+  active = true,
   lockWidth = false,
   className = "text-[#E4062F]",
 }: SpiderVerseGlitchWordProps) {
@@ -103,7 +105,7 @@ export function SpiderVerseGlitchWord({
   const [glitchRun, setGlitchRun] = useState(0);
 
   useEffect(() => {
-    if (words.length <= 1) return;
+    if (!active || words.length <= 1) return;
     let swapTimer: number | null = null;
     let endTimer: number | null = null;
 
@@ -126,7 +128,7 @@ export function SpiderVerseGlitchWord({
       if (swapTimer !== null) window.clearTimeout(swapTimer);
       if (endTimer !== null) window.clearTimeout(endTimer);
     };
-  }, [words, intervalMs]);
+  }, [active, words, intervalMs]);
 
   const word = words[wordIdx % words.length] ?? "";
   const longestWord = words.reduce(

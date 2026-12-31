@@ -17,6 +17,7 @@ interface VinylShelfProps {
   records: VinylRecord[];
   activeId: VinylRecord["id"] | null;
   draggingId: VinylRecord["id"] | null;
+  isIntroDone?: boolean;
   onSelect: (record: VinylRecord) => void;
   onPointerStart: (record: VinylRecord, e: React.PointerEvent<HTMLButtonElement>) => void;
   didDragRef: React.MutableRefObject<boolean>;
@@ -111,6 +112,7 @@ export default function VinylShelf({
   records,
   activeId,
   draggingId,
+  isIntroDone = true,
   onSelect,
   onPointerStart,
   didDragRef,
@@ -143,6 +145,7 @@ export default function VinylShelf({
           <SpiderVerseGlitchWord
             words={HOME_GLITCH_WORDS}
             intervalMs={1800}
+            active={isIntroDone}
             className="text-[#E4062F]"
           />
         </h1>

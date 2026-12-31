@@ -700,6 +700,7 @@ export default function Home() {
                 records={VINYL_RECORDS}
                 activeId={activeId}
                 draggingId={dragState?.record.id ?? snapState?.record.id ?? null}
+                isIntroDone={isIntroDone}
                 onSelect={handleSelectRecord}
                 onPointerStart={handlePointerStart}
                 didDragRef={didDragRef}
